@@ -524,6 +524,40 @@ void App::system_page(float width) {
     diagnostics_card.end();
     ui::gap(28);
 
+    Card check_card(width);
+    int check_state = check_state_.load();
+    std::string running = format(t.det_running, std::to_string(check_percent_.load()));
+    row(width, t.det_label, t.det_detail, 150.0f, 36.0f, [&] {
+        if (check_state == 1) {
+            if (ui::button(t.det_cancel, Kind::Secondary, 150.0f)) {
+                check_cancel_ = true;
+            }
+        } else if (ui::button(t.det_run, Kind::Secondary, 150.0f, !runner_.running() && project_.built())) {
+            start_determinism_check();
+        }
+    });
+    if (check_state == 1) {
+        inset_separator(width);
+        row(width, running.c_str(), "", 0.0f, 0.0f, [] {});
+        ui::request_frames(2);
+    } else if (check_state == 2) {
+        DeterminismResult result;
+        {
+            std::lock_guard<std::mutex> lock(check_mutex_);
+            result = check_result_;
+        }
+        inset_separator(width);
+        std::string summary = determinism_summary(result);
+        row(width, check_copied_ ? t.diag_copied : "", summary.c_str(), 150.0f, 36.0f, [&] {
+            if (ui::button(t.det_copy, Kind::Secondary, 150.0f)) {
+                SDL_SetClipboardText(determinism_report(result).c_str());
+                check_copied_ = true;
+            }
+        });
+    }
+    check_card.end();
+    ui::gap(28);
+
     Card tools(width);
     bool slowed = system_slowed_;
     int scale = system_scale_;

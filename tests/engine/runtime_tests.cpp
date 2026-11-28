@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "disc_id.h"
+#include "determinism_check.h"
 #include "monocypher.h"
 #include "wp/cpu.h"
 #include "wp/crypto.h"
@@ -902,6 +903,53 @@ void test_crypto() {
     CHECK(wp::crypto::open(window_receiver, 0, aad, sizeof aad, packets[60], sizes[60], plain, plain_size));
 }
 
+void test_determinism_judge() {
+    const char* reference_text = "wpdet 1\ndisc 3abb734a0fe1322d\nevery 120\nframes 600\nengine test build\n120 aaaaaaaaaaaaaaaa\n240 bbbbbbbbbbbbbbbb\n360 cccccccccccccccc\n";
+    DeterminismReference reference;
+    CHECK(parse_determinism_reference(reference_text, reference));
+    CHECK(reference.checkpoints.size() == 3);
+    CHECK(reference.frames == 600);
+    CHECK(reference.every == 120);
+    CHECK(!parse_determinism_reference("wpdet 2\ndisc 3abb734a0fe1322d\nframes 600\n120 aaaaaaaaaaaaaaaa\n", reference));
+    CHECK(!parse_determinism_reference("wpdet 1\ndisc 3abb734a0fe1322d\nframes 600\n120 zzzz\n", reference));
+    CHECK(!parse_determinism_reference("wpdet 1\ndisc 3abb734a0fe1322d\nframes 600\n", reference));
+    CHECK(!parse_determinism_reference("", reference));
+    CHECK(parse_determinism_reference(reference_text, reference));
+
+    std::string head = "00:00 info online profile: x disc 3abb734a0fe1322d; y\n00:00 info boot    build engine test\n";
+    std::string good = head + "00:01 info determinism  retrace 120 virtual 5 ns total aaaaaaaaaaaaaaaa\n00:02 info determinism  retrace 240 virtual 5 ns total bbbbbbbbbbbbbbbb\n" +
+                       "00:03 info determinism  retrace 360 virtual 5 ns total cccccccccccccccc\n00:04 info replay: the record ends after frame 600\n";
+    DeterminismResult result = judge_determinism(&reference, good);
+    CHECK(result.status == DeterminismResult::Status::Match);
+    CHECK(result.compared == 3);
+    CHECK(result.fingerprint == "engine test");
+
+    std::string bad = head + "00:01 info determinism  retrace 120 virtual 5 ns total aaaaaaaaaaaaaaaa\n00:02 info determinism  retrace 240 virtual 5 ns total 0000000000000000\n" +
+                      "00:03 info determinism  retrace 360 virtual 5 ns total cccccccccccccccc\n00:04 info replay: the record ends after frame 600\n";
+    result = judge_determinism(&reference, bad);
+    CHECK(result.status == DeterminismResult::Status::Diverged);
+    CHECK(result.diverged_index == 2);
+    CHECK(result.diverged_retrace == 240);
+    CHECK(result.expected_hash == "bbbbbbbbbbbbbbbb");
+    CHECK(result.actual_hash == "0000000000000000");
+
+    std::string missing = head + "00:01 info determinism  retrace 120 virtual 5 ns total aaaaaaaaaaaaaaaa\n00:04 info replay: the record ends after frame 600\n";
+    result = judge_determinism(&reference, missing);
+    CHECK(result.status == DeterminismResult::Status::Diverged);
+    CHECK(result.actual_hash == "(missing)");
+
+    std::string other_disc = good;
+    other_disc.replace(other_disc.find("3abb734a0fe1322d"), 16, "ffffffffffffffff");
+    CHECK(judge_determinism(&reference, other_disc).status == DeterminismResult::Status::NoReference);
+    CHECK(judge_determinism(nullptr, good).status == DeterminismResult::Status::NoReference);
+
+    std::string unfinished = head + "00:01 info determinism  retrace 120 virtual 5 ns total aaaaaaaaaaaaaaaa\n";
+    CHECK(judge_determinism(&reference, unfinished).status == DeterminismResult::Status::Error);
+    CHECK(judge_determinism(&reference, "").status == DeterminismResult::Status::Error);
+    std::string crashed = good + "00:05 error crash access violation\n";
+    CHECK(judge_determinism(&reference, crashed).status == DeterminismResult::Status::Error);
+}
+
 void test_disc_id_guards() {
     CHECK(valid_disc_id("SUPP01"));
     CHECK(valid_disc_id("SUPE01"));
@@ -1552,6 +1600,7 @@ int main() {
     test_screenshot_names();
     test_crypto();
     test_disc_id_guards();
+    test_determinism_judge();
     test_present_layout();
     test_screenshot_fit_aspect();
     test_frame_input_packing();

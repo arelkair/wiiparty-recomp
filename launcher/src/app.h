@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "determinism_check.h"
 #include "pad_svg.h"
 #include "project.h"
 #include "runner.h"
@@ -61,6 +62,7 @@ public:
     void add_on_start(const std::string& disc);
     bool use_version_now(const std::string& id);
     int write_diagnostics();
+    int determinism_check_cli();
 
 private:
     void use_root(const std::filesystem::path& root);
@@ -213,6 +215,17 @@ private:
     bool system_integrated_ = false;
     bool system_ready_ = false;
     bool diagnostics_copied_ = false;
+    std::thread check_thread_;
+    std::atomic<int> check_state_{0};
+    std::atomic<int> check_percent_{0};
+    std::atomic<bool> check_cancel_{false};
+    std::mutex check_mutex_;
+    DeterminismResult check_result_;
+    bool check_copied_ = false;
+    void start_determinism_check();
+    std::string determinism_summary(const DeterminismResult& result);
+    std::string determinism_report(const DeterminismResult& result);
+    bool write_determinism_report(const DeterminismResult& result, std::filesystem::path& path);
     std::string system_message_;
     std::thread task_thread_;
     std::mutex task_mutex_;

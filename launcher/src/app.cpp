@@ -380,6 +380,10 @@ App::App(SDL_Window* window, Project project, bool install_mode)
 }
 
 App::~App() {
+    check_cancel_ = true;
+    if (check_thread_.joinable()) {
+        check_thread_.join();
+    }
     wp::discord::stop();
     if (download_thread_.joinable()) {
         download_thread_.join();
@@ -1845,7 +1849,7 @@ std::string App::report_text() {
     std::ostringstream out;
     std::string id = project_.disc_id();
     out << "Wii Party Recomp report\n\n";
-    out << "Launcher: " << WP_LAUNCHER_VERSION << " (build " << WP_LAUNCHER_BUILD << "), files " << payload_revision() << "\n";
+    out << "Launcher: " << WP_LAUNCHER_VERSION << " (build " << WP_LAUNCHER_BUILD << "), files " << stored_revision(project_.root) << "\n";
     out << "Platform: " << SDL_GetPlatform() << ", " << SDL_GetNumLogicalCPUCores() << " logical cores, " << SDL_GetSystemRAM() << " MB RAM\n";
     out << "Disc: " << (id.empty() ? "(not extracted)" : id + " " + region_name(id)) << "\n";
     for (const std::string& stored : project_.stored_versions()) {
@@ -1893,6 +1897,114 @@ bool App::write_report(std::filesystem::path& path) {
     out << report_text();
     out.close();
     return static_cast<bool>(out);
+}
+
+std::string App::determinism_summary(const DeterminismResult& result) {
+    const Texts& t = texts();
+    switch (result.status) {
+    case DeterminismResult::Status::Match:
+        return format(t.det_match, std::to_string(result.compared));
+    case DeterminismResult::Status::Diverged:
+        return format(t.det_diverged, std::to_string(result.diverged_index), std::to_string(result.diverged_retrace));
+    case DeterminismResult::Status::NoReference:
+        return t.det_none;
+    case DeterminismResult::Status::Error:
+        break;
+    }
+    return format(t.det_error, result.detail);
+}
+
+std::string App::determinism_report(const DeterminismResult& result) {
+    std::ostringstream out;
+    const char* names[] = {"match", "diverged", "no reference", "error"};
+    out << "Wii Party Recomp determinism check\n\n";
+    out << "Result: " << names[static_cast<int>(result.status)] << "\n";
+    out << "Launcher: " << WP_LAUNCHER_VERSION << " (build " << WP_LAUNCHER_BUILD << "), files " << stored_revision(project_.root) << "\n";
+    out << "Platform: " << SDL_GetPlatform() << ", " << SDL_GetNumLogicalCPUCores() << " logical cores, " << SDL_GetSystemRAM() << " MB RAM\n";
+    out << "Disc: " << result.disc_id << ", profile hash " << result.disc_hash << "\n";
+    out << "Game build: " << result.fingerprint << "\n";
+    if (!result.reference_fingerprint.empty()) {
+        out << "Reference build: " << result.reference_fingerprint << "\n";
+    }
+    out << "Exit code: " << result.exit_code << ", " << static_cast<int>(result.seconds) << " seconds\n";
+    if (result.status == DeterminismResult::Status::Diverged) {
+        out << "First difference: checkpoint " << result.diverged_index << " of " << result.expected << ", retrace " << result.diverged_retrace << ", expected " << result.expected_hash
+            << ", got " << result.actual_hash << "\n";
+    } else if (result.status == DeterminismResult::Status::Match) {
+        out << "Compared: " << result.compared << " of " << result.expected << " checkpoints\n";
+    }
+    if (!result.detail.empty()) {
+        out << "Detail: " << result.detail << "\n";
+    }
+    out << "\n--- checkpoints (retrace, hash) ---\n" << determinism_samples_text(result);
+    out << "\n--- end of the game log ---\n" << result.log_tail;
+    std::string text = out.str();
+    Redaction counts = redact_personal_data(text, utf8_of(project_.root));
+    text += "\n--- privacy ---\nReplaced in this report: the install folder by <install> (" + std::to_string(counts.install) + "), the Windows profile folder by %USERPROFILE% (" +
+            std::to_string(counts.profile) + "), the Windows user name by <user> (" + std::to_string(counts.user_name) + "). Read it before sharing it.\n";
+    return text;
+}
+
+bool App::write_determinism_report(const DeterminismResult& result, std::filesystem::path& path) {
+    std::error_code error;
+    std::filesystem::path folder = project_.root / "reports";
+    std::filesystem::create_directories(folder, error);
+    std::time_t now = std::time(nullptr);
+    char stamp[32];
+    std::strftime(stamp, sizeof(stamp), "%Y-%m-%d_%H-%M-%S", std::localtime(&now));
+    path = folder / (std::string("determinism-") + stamp + ".txt");
+    std::ofstream out(path, std::ios::binary);
+    out << determinism_report(result);
+    out.close();
+    return static_cast<bool>(out);
+}
+
+void App::start_determinism_check() {
+    if (check_state_ != 0 && check_state_ != 2) {
+        return;
+    }
+    if (check_thread_.joinable()) {
+        check_thread_.join();
+    }
+    check_state_ = 1;
+    check_percent_ = 0;
+    check_cancel_ = false;
+    check_copied_ = false;
+    std::filesystem::path root = project_.root;
+    std::filesystem::path executable = project_.executable();
+    std::string disc = project_.disc_id();
+    check_thread_ = std::thread([this, root, executable, disc] {
+        DeterminismResult result = run_determinism_check(root, executable, disc, check_percent_, check_cancel_);
+        {
+            std::lock_guard<std::mutex> lock(check_mutex_);
+            check_result_ = result;
+        }
+        check_state_ = 2;
+        wake_main_loop();
+    });
+}
+
+int App::determinism_check_cli() {
+    std::atomic<int> percent{0};
+    std::atomic<bool> cancel{false};
+    DeterminismResult result = run_determinism_check(project_.root, project_.executable(), project_.disc_id(), percent, cancel);
+    std::filesystem::path path;
+    bool written = write_determinism_report(result, path);
+    std::puts(determinism_summary(result).c_str());
+    if (written) {
+        std::puts(utf8_of(path).c_str());
+    }
+    switch (result.status) {
+    case DeterminismResult::Status::Match:
+        return 0;
+    case DeterminismResult::Status::Diverged:
+        return 1;
+    case DeterminismResult::Status::NoReference:
+        return 3;
+    case DeterminismResult::Status::Error:
+        break;
+    }
+    return 2;
 }
 
 int App::write_diagnostics() {

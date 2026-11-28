@@ -1,4 +1,4 @@
-add_executable(runtime_tests engine/runtime_tests.cpp engine/test_game.cpp)
+add_executable(runtime_tests engine/runtime_tests.cpp engine/test_game.cpp "${CMAKE_SOURCE_DIR}/launcher/src/determinism_judge.cpp")
 target_link_libraries(runtime_tests PRIVATE wp_engine)
 target_include_directories(runtime_tests PRIVATE "${CMAKE_SOURCE_DIR}/launcher/src" "${CMAKE_SOURCE_DIR}/third_party/monocypher")
 target_compile_options(runtime_tests PRIVATE -Wall -Wextra)

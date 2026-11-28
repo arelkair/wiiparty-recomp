@@ -91,6 +91,17 @@ Checked on 2026-11-28 on one PC: two instances whose own settings conflicted on 
 
 Limits: every player plays in the language of the room, because the language selects the game's own text files; custom Miis are not shared yet; a new save goes through the game's first start flow; the profile comes from environment variables and a lobby has to distribute it; a peer that stops because of a different profile does not tell the other one, which waits until the two minute timeout.
 
+## Determinism check for testers (development)
+
+Online play needs two different PCs to compute the same game state. The check lets a tester find out whether their PC does, without a second PC and without a shell.
+
+- The launcher runs the installed game headless on a shipped recorded input session (`games/wiiparty/determinism/session1.wpin`, 30,360 frames, made with the canonical profile under a fresh NAND) in the canonical online profile (`WP_DETERMINISM_PROFILE`, session folder `games/wiiparty/online/check`, so the real save is never touched) with the virtual clock and a guest memory hash every 120 retraces.
+- It compares the hashes with the shipped reference `ref-<disc id>.txt` (253 checkpoints for SUPP01) and reports `match`, `diverged at checkpoint N`, `no reference` (another disc, or disc files that differ from the reference) or `error` (crash, cancelled, timeout, another check running).
+- From the System page of the launcher (button, progress, copyable report) or `--determinism-check` (exit code 0 match, 1 diverged, 2 error, 3 no reference). The report holds the build fingerprint, the disc profile hash, the checkpoints and the tail of the game log, with the install folder, the Windows profile folder and the user name replaced.
+- The reference must be regenerated with `tools/determinism_reference.py` from the log of a checked replay whenever a change alters the guest-visible behavior; the session file only changes if the record format changes.
+- Verified on the development PC (2026-11-28): match at 253 of 253 in about 76 seconds; a reference with one altered checkpoint is reported as diverged at that checkpoint with exit code 1; a missing reference gives exit code 3. Two checks started at once interfere through the shared log, so the runner refuses to start a second one within 15 seconds of the last log write.
+- Limit: a match on one PC proves nothing about a different CPU. The point of the check is to collect results from other PCs (testers issue).
+
 ## Plan
 
 1. **Determinism harness.** A virtual time mode (`WP_DETERMINISTIC`) and a per-second hash of guest memory in the log. Run the same scripted input twice and compare. Fix each divergence until the hashes match for ten minutes of play. This stage decides the real cost of the rest.

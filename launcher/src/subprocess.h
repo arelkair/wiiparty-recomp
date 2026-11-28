@@ -10,6 +10,7 @@ std::string utf8_of(const std::filesystem::path& path);
 std::string find_program(const std::string& name);
 void prepend_path(const std::vector<std::filesystem::path>& folders);
 std::string environment_value(const char* name);
+void set_environment(const char* name, const char* value);
 
 class Process {
 public:

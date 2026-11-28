@@ -129,6 +129,18 @@ std::string environment_value(const char* name) {
 #endif
 }
 
+void set_environment(const char* name, const char* value) {
+#ifdef _WIN32
+    _wputenv_s(widen(name).c_str(), value ? widen(value).c_str() : L"");
+#else
+    if (value) {
+        setenv(name, value, 1);
+    } else {
+        unsetenv(name);
+    }
+#endif
+}
+
 std::string find_program(const std::string& name) {
     std::filesystem::path direct = path_from(name);
     if (direct.has_parent_path()) {

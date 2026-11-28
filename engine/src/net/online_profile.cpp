@@ -10,6 +10,7 @@
 
 #include "wp/log.h"
 #include "wp/netplay.h"
+#include "wp/vclock.h"
 
 namespace wp::online {
 
@@ -62,7 +63,7 @@ void set_environment(const char* name, const char* value) {
 }
 
 bool configured() {
-    return netplay::configured();
+    return netplay::configured() || (std::getenv("WP_DETERMINISM_PROFILE") != nullptr && vclock::deterministic());
 }
 
 const Profile& profile() {
@@ -103,7 +104,8 @@ std::string prepare(const std::string& game_directory, const std::string& extrac
     std::error_code error;
     fs::path game = fs::weakly_canonical(fs::path(game_directory), error);
     fs::path online = game / "online";
-    fs::path session = online / ("slot" + std::to_string(slot));
+    bool network = std::getenv("WP_NET_ADDRS") != nullptr;
+    fs::path session = online / (network ? "slot" + std::to_string(slot) : std::string("check"));
     if (session.parent_path().filename() != "online" || session.parent_path().parent_path() != game) {
         fail("online profile: the session folder is not where it should be");
     }

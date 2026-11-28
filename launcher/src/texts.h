@@ -209,6 +209,16 @@ struct Texts {
     const char* diag_title;
     const char* diag_copy;
     const char* diag_copied;
+    const char* det_label;
+    const char* det_detail;
+    const char* det_run;
+    const char* det_running;
+    const char* det_cancel;
+    const char* det_copy;
+    const char* det_match;
+    const char* det_diverged;
+    const char* det_none;
+    const char* det_error;
     const char* diag_launcher;
     const char* diag_game;
     const char* diag_game_missing;

@@ -69,6 +69,8 @@ add_executable(launcher WIN32
     src/app_captures.cpp
     src/app_miis.cpp
     src/app_system.cpp
+    src/determinism_check.cpp
+    src/determinism_judge.cpp
     src/pad_svg.cpp
     ${WP_ENGINE}/src/platform/settings.cpp
     ${WP_ENGINE}/src/platform/options.cpp
