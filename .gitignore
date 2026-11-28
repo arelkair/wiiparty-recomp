@@ -1,6 +1,7 @@
 /games/*/disc/
 /games/*/extracted/
 /games/*/nand/
+/games/*/online/
 /games/*/backups/
 /games/*/settings.ini
 /games/*/textures/

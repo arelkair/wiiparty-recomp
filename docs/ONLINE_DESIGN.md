@@ -57,6 +57,20 @@ Checked on 2026-11-28, on one PC with two instances of the same build and the sa
 
 What this shows: the lockstep of inputs and the periodic hash check work between two instances and survive the simulated loss and delay. What it does not show: any behaviour on a real network, with another CPU or graphics card, with a live controller on the remote side, or between machines that differ in anything the guest can see. The two instances shared the same virtual NAND folder.
 
+## Canonical profile (development)
+
+Every input the guest can see must be the same on every peer, so an online session does not use the player's own save, Miis, settings or SRAM. Audit of what reaches the guest from the host: the language, the video mode (PAL60) and the aspect ratio flag of the SYSCONF file, the area code taken from the disc, the Mii database, the save, the SRAM, the real time clock and the disc files. The audit found one real problem, fixed here: the real time clock of the console added the PC's UTC offset even in the deterministic mode, so two PCs in different time zones would have diverged. The deterministic mode now uses an offset of zero.
+
+When `WP_NET_ADDRS` is set, `engine/src/net/online_profile.cpp` builds the session before the guest starts:
+
+- **A separate folder** `games/wiiparty/online/slotN` with its own NAND and SRAM, cleared at the start of each session only if it carries the marker file that the session writes; any other folder with that name makes the game stop without touching it. The real NAND, SRAM and `settings.ini` are never opened.
+- **A fixed profile:** language (`WP_NET_LANGUAGE`, default `en`), PAL60 (`WP_NET_PAL60`, default on), widescreen on, no custom Miis (the game uses its own guests) and no save. The local `system.language` and `system.pal60` settings are ignored.
+- **A check in the handshake:** each peer sends the language, the video mode and a hash of the disc's `boot.bin` and `main.dol`, and refuses to play with a peer that differs, with a message that names the difference.
+
+Checked on 2026-11-28 on one PC: two instances whose own settings conflicted on purpose (Spanish with PAL60 off, and French with PAL60 on) both ran the same profile (English, PAL60, same disc hash), reached the menu, and gave 15,600 retraces with 130 identical checkpoints. The real save, settings and SRAM files kept the same hashes. Two peers with different profile languages refused to play. A folder without the marker was left alone. Two single player runs with different `TZ` values gave identical memory at 137 checkpoints; this does not prove that the Windows C library applied the variable.
+
+Limits: every player plays in the language of the room, because the language selects the game's own text files; custom Miis are not shared yet; a new save goes through the game's first start flow; the profile comes from environment variables and a lobby has to distribute it; a peer that stops because of a different profile does not tell the other one, which waits until the two minute timeout.
+
 ## Plan
 
 1. **Determinism harness.** A virtual time mode (`WP_DETERMINISTIC`) and a per-second hash of guest memory in the log. Run the same scripted input twice and compare. Fix each divergence until the hashes match for ten minutes of play. This stage decides the real cost of the rest.

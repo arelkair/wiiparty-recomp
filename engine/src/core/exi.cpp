@@ -133,7 +133,7 @@ private:
         std::tm local = *std::localtime(&now);
         std::tm utc = *std::gmtime(&now);
         utc.tm_isdst = local.tm_isdst;
-        long long offset = static_cast<long long>(std::difftime(std::mktime(&local), std::mktime(&utc)));
+        long long offset = vclock::deterministic() ? 0 : static_cast<long long>(std::difftime(std::mktime(&local), std::mktime(&utc)));
         uint32_t rtc = static_cast<uint32_t>(static_cast<long long>(now) + offset - kSecondsFrom1970To2000);
         sram_[0] = static_cast<uint8_t>(rtc >> 24);
         sram_[1] = static_cast<uint8_t>(rtc >> 16);

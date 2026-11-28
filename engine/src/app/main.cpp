@@ -20,6 +20,7 @@
 #include "wp/game.h"
 #include "wp/build_info.h"
 #include "wp/log.h"
+#include "wp/online_profile.h"
 #include "wp/nand.h"
 #include "wp/ipc.h"
 #include "wp/settings.h"
@@ -107,6 +108,9 @@ int run(int argc, char** argv) {
     }
 
     std::string nand_root = argc > 3 ? argv[3] : wp::game::description().nand_directory;
+    if (wp::online::configured()) {
+        nand_root = wp::online::prepare(std::filesystem::path(nand_root).lexically_normal().parent_path().string(), extracted);
+    }
     if (!wp::nand::mount(nand_root)) {
         std::fprintf(stderr, "cannot prepare the virtual NAND in %s\n", nand_root.c_str());
         return 1;

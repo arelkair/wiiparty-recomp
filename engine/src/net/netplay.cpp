@@ -28,6 +28,7 @@
 #include "wp/build_info.h"
 #include "wp/determinism.h"
 #include "wp/log.h"
+#include "wp/online_profile.h"
 #include "wp/vclock.h"
 
 namespace wp::netplay {
@@ -265,11 +266,25 @@ void handle(State& s, const uint8_t* data, size_t size, const sockaddr_in& from)
         uint64_t fingerprint = r.get64();
         uint8_t flags = r.get8();
         uint8_t delay = r.get8();
+        uint8_t language = r.get8();
+        uint8_t pal60 = r.get8();
+        uint8_t widescreen = r.get8();
+        uint64_t disc = r.get64();
         if (!r.ok) {
             return;
         }
+        const online::Profile& mine = online::profile();
         if (fingerprint != s.fingerprint || delay != s.delay) {
             stop(2, "netplay: slot %u runs a different build or input delay", slot);
+        }
+        if (language != mine.language) {
+            stop(2, "netplay: slot %u uses the language %s and this instance %s", slot, online::language_name(language), online::language_name(mine.language));
+        }
+        if (pal60 != mine.pal60 || widescreen != mine.widescreen) {
+            stop(2, "netplay: slot %u uses a different video mode (pal60 %u, widescreen %u)", slot, pal60, widescreen);
+        }
+        if (disc != mine.disc) {
+            stop(2, "netplay: slot %u has a different disc version or different disc files", slot);
         }
         peer.seen = true;
         if (flags & 1) {
@@ -343,6 +358,11 @@ void send_hello(State& s) {
         put64(packet, s.fingerprint);
         put8(packet, s.peers[p].seen ? 1 : 0);
         put8(packet, static_cast<uint8_t>(s.delay));
+        const online::Profile& mine = online::profile();
+        put8(packet, mine.language);
+        put8(packet, mine.pal60);
+        put8(packet, mine.widescreen);
+        put64(packet, mine.disc);
         send_to(s.peers[p], packet);
     }
 }

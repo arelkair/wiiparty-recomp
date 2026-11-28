@@ -26,6 +26,7 @@ add_library(wp_engine STATIC
     src/input/bluetooth.cpp
     src/input/frame_input.cpp
     src/net/netplay.cpp
+    src/net/online_profile.cpp
     src/core/build_info.cpp
     src/input/wiimote.cpp
     src/input/input.cpp
