@@ -515,8 +515,8 @@ void App::system_page(float width) {
         ImGui::PopID();
     }
     inset_separator(width);
-    row(width, diagnostics_copied_ ? t.diag_copied : "", "", 110.0f, 36.0f, [&] {
-        if (ui::button(t.diag_copy, Kind::Secondary, 110.0f)) {
+    row(width, diagnostics_copied_ ? t.diag_copied : "", "", 150.0f, 36.0f, [&] {
+        if (ui::button(t.diag_copy, Kind::Secondary, 150.0f)) {
             SDL_SetClipboardText(report_text().c_str());
             diagnostics_copied_ = true;
         }
