@@ -1,6 +1,7 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 
+#include <cstdlib>
 #include <cstring>
 #include <functional>
 #include <string>
@@ -52,6 +53,7 @@ bool save_picture(SDL_Renderer* renderer, const std::string& path) {
 int main(int argc, char** argv) {
     bool install_mode = false;
     std::string screenshot_prefix;
+    int screenshot_height = 0;
     std::string added_disc;
     std::string used_version;
     bool diagnostics_mode = false;
@@ -69,6 +71,8 @@ int main(int argc, char** argv) {
             added_disc = argv[++i];
         } else if (std::strcmp(argv[i], "--screenshot") == 0 && i + 1 < argc) {
             screenshot_prefix = argv[++i];
+        } else if (std::strcmp(argv[i], "--screenshot-height") == 0 && i + 1 < argc) {
+            screenshot_height = std::atoi(argv[++i]);
         }
     }
     SDL_SetAppMetadata("Wii Party Recomp", WP_LAUNCHER_VERSION, "io.github.arelkair.wiipartyrecomp");
@@ -88,6 +92,9 @@ int main(int argc, char** argv) {
     if (!renderer) {
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Wii Party Recomp", SDL_GetError(), nullptr);
         return 1;
+    }
+    if (screenshot_height > 0) {
+        SDL_SetWindowSize(window, static_cast<int>(1040 * scale), static_cast<int>(screenshot_height * scale));
     }
     SDL_SetWindowMinimumSize(window, static_cast<int>(820 * scale), static_cast<int>(592 * scale));
     titlebar::install(window);
