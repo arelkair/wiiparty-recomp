@@ -56,6 +56,17 @@ void note_dsp_write(uint32_t physical_offset, uint32_t size) {
     }
 }
 
+uint64_t state_hash() {
+    uint64_t total = 0xCBF29CE484222325ull;
+    for (uint32_t offset = 0; offset < kMem1Size; offset += kChunk) {
+        total = mix(total, hash_range(g_memory + offset, kChunk));
+    }
+    for (uint32_t offset = 0; offset < kMem2Size; offset += kChunk) {
+        total = mix(total, hash_range(g_memory + kMem2Base + offset, kChunk));
+    }
+    return total;
+}
+
 void retrace(uint64_t index) {
     static const uint64_t every = [] {
         const char* value = std::getenv("WP_DETERMINISM_EVERY");

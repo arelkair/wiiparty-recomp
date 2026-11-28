@@ -41,6 +41,22 @@ Tools for finding a divergence: `WP_DETERMINISM_EVERY=N` logs the hash and the h
 
 Not yet covered: a minigame, another GPU or CPU, and a Linux build.
 
+## Transport v0 (development only)
+
+`engine/src/net/netplay.cpp` is a first transport, enabled only in the deterministic mode with `WP_NET_ADDRS` (a comma separated list of `ip:port`, one per player, 2 to 4) and `WP_NET_SLOT` (the position of this instance in that list). It is not reachable from the launcher, the game menus or any release setting, and normal play does not use it.
+
+- **What it does:** UDP, no extra library. A handshake that checks that every peer runs the same build fingerprint and input delay and waits until all peers have seen each other. Every peer sends only its own player's input, with the last unacknowledged frames repeated in each packet so lost packets are recovered, and a hash of the guest memory every 120 retraces that the others compare with theirs. A game that diverges or a peer that sends nothing for 30 seconds stops the process with a message in the log. Packets from an address that is not the configured peer's, with a wrong size or with a slot out of range are dropped.
+- **What it does not do:** no encryption or authentication (an attacker who can send to the port can inject inputs), no NAT traversal, no signaling, no rooms or invite codes, no relay, no isolation of the save, and every peer must have started from the same files.
+- **Simulator:** `WP_NET_LOSS` (percent), `WP_NET_LATENCY_MS` and `WP_NET_JITTER_MS` delay or drop the packets this instance sends.
+
+Checked on 2026-11-28, on one PC with two instances of the same build and the same scripted inputs (one script per player):
+
+- On loopback with an input delay of 2 frames, the second instance started five seconds after the first: 16,440 retraces with identical memory at all 137 common checkpoints, 130 state hash agreements inside the protocol, and byte identical input records, in which player 2's input is present in every frame (40 button presses).
+- With 60 ms of latency, 20 ms of jitter and 5 percent of packets lost in each direction, and an input delay of 8 frames: 9,240 retraces, 77 identical checkpoints and byte identical input records.
+- The single player deterministic mode gives the same memory as before the transport was added (502 common checkpoints).
+
+What this shows: the lockstep of inputs and the periodic hash check work between two instances and survive the simulated loss and delay. What it does not show: any behaviour on a real network, with another CPU or graphics card, with a live controller on the remote side, or between machines that differ in anything the guest can see. The two instances shared the same virtual NAND folder.
+
 ## Plan
 
 1. **Determinism harness.** A virtual time mode (`WP_DETERMINISTIC`) and a per-second hash of guest memory in the log. Run the same scripted input twice and compare. Fix each divergence until the hashes match for ten minutes of play. This stage decides the real cost of the rest.

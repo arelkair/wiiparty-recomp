@@ -11,6 +11,7 @@
 #include <thread>
 
 #include "wp/log.h"
+#include "wp/netplay.h"
 #include "wp/vclock.h"
 
 namespace wp::frame_input {
@@ -249,6 +250,10 @@ bool latched() {
     return vclock::deterministic();
 }
 
+uint32_t delay() {
+    return input_delay();
+}
+
 Packed pack(const input::Sample& sample) {
     Packed packed;
     uint32_t buttons = sample.buttons & kAllowedButtons;
@@ -305,9 +310,15 @@ void begin_frame(uint64_t frame) {
         if (!s.started) {
             s.started = true;
             open_files(s);
+            if (netplay::configured()) {
+                s.lock.unlock();
+                netplay::start();
+                s.lock.lock();
+            }
+            uint32_t session_players = netplay::active() ? netplay::players() : 1;
             for (uint32_t delay = 0; delay < input_delay(); delay++) {
                 for (uint32_t channel = 0; channel < kChannels; channel++) {
-                    store_local(s, frame + delay, channel, neutral(channel == 0));
+                    store_local(s, frame + delay, channel, neutral(channel < session_players));
                 }
             }
         }
@@ -330,6 +341,21 @@ void begin_frame(uint64_t frame) {
         }
         if (replaying) {
             resolved[channel] = replayed[channel];
+            continue;
+        }
+        if (netplay::active()) {
+            if (channel == netplay::slot()) {
+                Packed captured = pack(input::local_sample(0));
+                std::lock_guard<std::mutex> hold(s.lock);
+                store_local(s, target, channel, captured);
+                netplay::publish(target, captured);
+                Slot& slot = slot_for(s, frame);
+                resolved[channel] = slot.valid && slot.frame == frame ? slot.data[channel] : neutral(true);
+            } else if (channel < netplay::players()) {
+                netplay::wait_remote(frame, channel, resolved[channel]);
+            } else {
+                resolved[channel] = neutral(false);
+            }
             continue;
         }
         if (remote) {

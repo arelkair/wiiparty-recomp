@@ -13,6 +13,7 @@
 #include "wp/frame_input.h"
 #include "wp/gx.h"
 #include "wp/log.h"
+#include "wp/netplay.h"
 #include "wp/hle.h"
 #include "wp/ipc.h"
 #include "wp/memory.h"
@@ -241,6 +242,7 @@ void poll_interrupts(Cpu& c) {
     if (vclock::deterministic()) {
         static const Clock::time_point real_start = Clock::now();
         determinism::retrace(g_retraces);
+        netplay::frame_done(g_retraces);
         if (!vclock::turbo()) {
             std::this_thread::sleep_until(real_start + period * static_cast<long>(g_retraces));
         }

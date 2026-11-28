@@ -18,6 +18,7 @@ struct Packed {
 using RemoteSource = std::function<bool(uint64_t frame, uint32_t channel, Packed& out)>;
 
 bool latched();
+uint32_t delay();
 void begin_frame(uint64_t frame);
 bool connected(uint32_t channel);
 input::Sample current(uint32_t channel);
