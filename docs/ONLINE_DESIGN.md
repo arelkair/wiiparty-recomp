@@ -46,7 +46,7 @@ Not yet covered: a minigame, another GPU or CPU, and a Linux build.
 `engine/src/net/netplay.cpp` is a first transport, enabled only in the deterministic mode with `WP_NET_ADDRS` (a comma separated list of `ip:port`, one per player, 2 to 4) and `WP_NET_SLOT` (the position of this instance in that list). It is not reachable from the launcher, the game menus or any release setting, and normal play does not use it.
 
 - **What it does:** UDP, no extra library. A handshake that checks that every peer runs the same build fingerprint and input delay and waits until all peers have seen each other. Every peer sends only its own player's input, with the last unacknowledged frames repeated in each packet so lost packets are recovered, and a hash of the guest memory every 120 retraces that the others compare with theirs. A game that diverges or a peer that sends nothing for 30 seconds stops the process with a message in the log. Packets from an address that is not the configured peer's, with a wrong size or with a slot out of range are dropped.
-- **What it does not do:** no encryption or authentication (an attacker who can send to the port can inject inputs), no NAT traversal, no signaling, no rooms or invite codes, no relay, no isolation of the save, and every peer must have started from the same files.
+- **What it does not do:** no NAT traversal, no signaling, no rooms or invite codes and no relay. The encryption is described in the next section.
 - **Simulator:** `WP_NET_LOSS` (percent), `WP_NET_LATENCY_MS` and `WP_NET_JITTER_MS` delay or drop the packets this instance sends.
 
 Checked on 2026-11-28, on one PC with two instances of the same build and the same scripted inputs (one script per player):
@@ -56,6 +56,26 @@ Checked on 2026-11-28, on one PC with two instances of the same build and the sa
 - The single player deterministic mode gives the same memory as before the transport was added (502 common checkpoints).
 
 What this shows: the lockstep of inputs and the periodic hash check work between two instances and survive the simulated loss and delay. What it does not show: any behaviour on a real network, with another CPU or graphics card, with a live controller on the remote side, or between machines that differ in anything the guest can see. The two instances shared the same virtual NAND folder.
+
+## Authenticated encryption (development)
+
+The transport no longer sends anything in the clear except the 8 byte packet header. It uses Monocypher 4.0.2 (vendored in `third_party/monocypher`, BSD-2-Clause or CC0) because it is two files that build with the rest of the engine and need no extra download in the installer, while libsodium would have needed a prebuilt library for every platform.
+
+- **Room secret:** the 32 bytes in `WP_NET_SECRET` (64 hexadecimal characters). Whoever holds it is a member of the room; a lobby has to distribute it, for example in the invitation. It is not written to any log.
+- **Handshake:** each peer makes a fresh X25519 key pair and a random 16 byte value at start. Its HELLO packet carries both, the build fingerprint, the profile and a 16 byte BLAKE2b tag keyed with a key derived from the room secret. A HELLO that does not pass the tag is dropped, so a stranger cannot take part in the handshake or change the profile.
+- **Keys:** for each pair of peers the key is a keyed BLAKE2b hash, with the room secret as key, of the two ephemeral public keys, the two random values, the two slots and the X25519 shared secret. It is different for each pair and each session, and an all zero shared secret is refused.
+- **Packets:** inputs and state hashes travel in XChaCha20-Poly1305 with the header as authenticated data and a 64 bit counter per direction as the nonce. A packet that fails its tag, repeats a counter or is older than 64 counters is dropped. A peer whose address is not the configured one, or that sends more than 3,000 packets per second, is ignored. Keys cannot change after the match has started.
+- **What this gives:** an outsider cannot read the inputs, inject or alter inputs or hashes, or replay old packets. "Signing" here is the packet tag: each packet is authenticated to the pair, which is enough for direct connections. Public key signatures would be needed to show a third party (a relay, a referee) who sent what, and are not used.
+- **What it does not give:** a member of the room knows the room secret, so during the handshake a member could pose as another member to a third one; the hash check would then reveal the divergence, but not who caused it. Binding a player to a long term identity needs a signed list of players distributed by the lobby and is left for the lobby stage. The secret reaches the process as an environment variable, which other processes of the same user can read. Nothing is hidden from a peer about the game state itself (see the threat model).
+
+Checked on 2026-11-28 on one PC with two instances:
+
+- Known answer tests: the X25519 exchange of RFC 7748 section 6.1 and the BLAKE2b hash of "abc". Unit tests: a flipped bit in any byte of a packet is rejected, a wrong key, wrong sender or wrong header is rejected, a repeat is rejected, packets that arrive out of order inside the window are accepted and older ones are not.
+- With the same secret, on loopback: 14,160 retraces and 118 identical checkpoints. With 60 ms of latency, 20 ms of jitter and 5 percent of packets lost: 6,240 retraces and 52 identical checkpoints.
+- With different secrets the two instances never connect, never exchange state and drop each other's packets.
+- With a proxy between them that flipped a bit in 10 percent of the input packets, duplicated 20 percent, re-sent an old packet 10 percent of the time and injected about 20 random datagrams per second (30,166 packets forwarded, 2,849 corrupted, 6,057 duplicated, 2,980 replayed and 1,386 of garbage): 17,880 retraces and 149 identical checkpoints, with no crash.
+
+Not checked: a fuzzing run of the packet parser, timing side channels, a real network, a peer that deliberately plays the handshake out of order, and a second PC.
 
 ## Canonical profile (development)
 

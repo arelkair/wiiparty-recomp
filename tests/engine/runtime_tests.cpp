@@ -15,7 +15,9 @@
 #include <vector>
 
 #include "disc_id.h"
+#include "monocypher.h"
 #include "wp/cpu.h"
+#include "wp/crypto.h"
 #include "wp/custom_textures.h"
 #include "wp/frame_input.h"
 #include "wp/function_table.h"
@@ -807,6 +809,99 @@ void test_settings_file_keys() {
     std::remove(path);
 }
 
+std::vector<uint8_t> hex_bytes(const char* text) {
+    std::vector<uint8_t> out;
+    for (size_t i = 0; text[i] && text[i + 1]; i += 2) {
+        auto value = [](char c) { return c <= '9' ? c - '0' : (c | 0x20) - 'a' + 10; };
+        out.push_back(static_cast<uint8_t>(value(text[i]) * 16 + value(text[i + 1])));
+    }
+    return out;
+}
+
+void test_crypto() {
+    std::vector<uint8_t> alice_secret = hex_bytes("77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a");
+    std::vector<uint8_t> alice_public = hex_bytes("8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a");
+    std::vector<uint8_t> bob_secret = hex_bytes("5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb");
+    std::vector<uint8_t> bob_public = hex_bytes("de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f");
+    std::vector<uint8_t> expected_shared = hex_bytes("4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742");
+    uint8_t derived[32];
+    crypto_x25519_public_key(derived, alice_secret.data());
+    CHECK(std::memcmp(derived, alice_public.data(), 32) == 0);
+    uint8_t shared_a[32];
+    uint8_t shared_b[32];
+    CHECK(wp::crypto::exchange(alice_secret.data(), bob_public.data(), shared_a));
+    CHECK(wp::crypto::exchange(bob_secret.data(), alice_public.data(), shared_b));
+    CHECK(std::memcmp(shared_a, expected_shared.data(), 32) == 0 && std::memcmp(shared_b, expected_shared.data(), 32) == 0);
+    uint8_t zero_point[32] = {};
+    uint8_t rejected[32];
+    CHECK(!wp::crypto::exchange(alice_secret.data(), zero_point, rejected));
+
+    uint8_t digest[64];
+    const char abc[] = "abc";
+    crypto_blake2b(digest, 64, reinterpret_cast<const uint8_t*>(abc), 3);
+    std::vector<uint8_t> expected_digest = hex_bytes(
+        "ba80a53f981c4d0d6a2797b69f12f6e94c212f14685ac4b74b12bb6fdbffa2d17d87c5392aab792dc252d5de4533cc9518d38aa8dbf1925ab92386edd4009923");
+    CHECK(std::memcmp(digest, expected_digest.data(), 64) == 0);
+
+    uint8_t secret[32];
+    CHECK(wp::crypto::parse_secret("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f", secret) && secret[31] == 0x1f && secret[0] == 0);
+    CHECK(!wp::crypto::parse_secret("00", secret));
+    CHECK(!wp::crypto::parse_secret(nullptr, secret));
+    CHECK(!wp::crypto::parse_secret("zz0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f", secret));
+    uint8_t one[32] = {};
+    uint8_t two[32] = {};
+    CHECK(wp::crypto::random_bytes(one, 32) && wp::crypto::random_bytes(two, 32) && std::memcmp(one, two, 32) != 0);
+
+    wp::crypto::Channel sender;
+    wp::crypto::Channel receiver;
+    for (int i = 0; i < 32; i++) {
+        sender.key[i] = receiver.key[i] = static_cast<uint8_t>(i * 7 + 3);
+    }
+    sender.send_id = 0;
+    const uint8_t aad[8] = {1, 2, 3, 4, 5, 6, 7, 8};
+    const uint8_t message[40] = {9, 8, 7, 6, 5, 4, 3, 2, 1};
+    uint8_t packet[128];
+    uint8_t plain[128];
+    size_t plain_size = 0;
+    size_t packet_size = wp::crypto::seal(sender, aad, sizeof aad, message, sizeof message, packet);
+    CHECK(packet_size == sizeof message + wp::crypto::kOverhead);
+    CHECK(std::memcmp(packet + wp::crypto::kCounterSize, message, 8) != 0);
+    CHECK(wp::crypto::open(receiver, 0, aad, sizeof aad, packet, packet_size, plain, plain_size) && plain_size == sizeof message && std::memcmp(plain, message, sizeof message) == 0);
+    CHECK(!wp::crypto::open(receiver, 0, aad, sizeof aad, packet, packet_size, plain, plain_size));
+    wp::crypto::Channel fresh = receiver;
+    fresh.receive = wp::crypto::ReplayWindow{};
+    for (size_t i = 0; i < packet_size; i++) {
+        uint8_t damaged[128];
+        std::memcpy(damaged, packet, packet_size);
+        damaged[i] ^= 0x01;
+        CHECK(!wp::crypto::open(fresh, 0, aad, sizeof aad, damaged, packet_size, plain, plain_size));
+    }
+    uint8_t other_aad[8] = {1, 2, 3, 4, 5, 6, 7, 9};
+    CHECK(!wp::crypto::open(fresh, 0, other_aad, sizeof other_aad, packet, packet_size, plain, plain_size));
+    CHECK(!wp::crypto::open(fresh, 1, aad, sizeof aad, packet, packet_size, plain, plain_size));
+    wp::crypto::Channel wrong = fresh;
+    wrong.key[0] ^= 1;
+    CHECK(!wp::crypto::open(wrong, 0, aad, sizeof aad, packet, packet_size, plain, plain_size));
+    CHECK(!wp::crypto::open(fresh, 0, aad, sizeof aad, packet, wp::crypto::kOverhead - 1, plain, plain_size));
+    CHECK(wp::crypto::open(fresh, 0, aad, sizeof aad, packet, packet_size, plain, plain_size));
+
+    wp::crypto::Channel window_sender = sender;
+    wp::crypto::Channel window_receiver = receiver;
+    window_receiver.receive = wp::crypto::ReplayWindow{};
+    uint8_t packets[100][128];
+    size_t sizes[100];
+    for (int i = 0; i < 100; i++) {
+        sizes[i] = wp::crypto::seal(window_sender, aad, sizeof aad, message, sizeof message, packets[i]);
+    }
+    for (int index : {3, 1, 5, 2, 4}) {
+        CHECK(wp::crypto::open(window_receiver, 0, aad, sizeof aad, packets[index], sizes[index], plain, plain_size));
+    }
+    CHECK(!wp::crypto::open(window_receiver, 0, aad, sizeof aad, packets[3], sizes[3], plain, plain_size));
+    CHECK(wp::crypto::open(window_receiver, 0, aad, sizeof aad, packets[99], sizes[99], plain, plain_size));
+    CHECK(!wp::crypto::open(window_receiver, 0, aad, sizeof aad, packets[10], sizes[10], plain, plain_size));
+    CHECK(wp::crypto::open(window_receiver, 0, aad, sizeof aad, packets[60], sizes[60], plain, plain_size));
+}
+
 void test_disc_id_guards() {
     CHECK(valid_disc_id("SUPP01"));
     CHECK(valid_disc_id("SUPE01"));
@@ -1455,6 +1550,7 @@ int main() {
     test_key_defaults();
     test_settings_file_keys();
     test_screenshot_names();
+    test_crypto();
     test_disc_id_guards();
     test_present_layout();
     test_screenshot_fit_aspect();

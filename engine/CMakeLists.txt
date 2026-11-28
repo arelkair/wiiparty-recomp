@@ -27,6 +27,8 @@ add_library(wp_engine STATIC
     src/input/frame_input.cpp
     src/net/netplay.cpp
     src/net/online_profile.cpp
+    src/net/crypto.cpp
+    ${CMAKE_SOURCE_DIR}/third_party/monocypher/monocypher.c
     src/core/build_info.cpp
     src/input/wiimote.cpp
     src/input/input.cpp
@@ -55,6 +57,8 @@ endif()
 target_sources(wp_engine PRIVATE src/platform/options_render_stb.cpp)
 target_include_directories(wp_engine SYSTEM PRIVATE "${CMAKE_SOURCE_DIR}/third_party/stb")
 target_include_directories(wp_engine PUBLIC include)
+target_include_directories(wp_engine PRIVATE "${CMAKE_SOURCE_DIR}/third_party/monocypher")
+set_source_files_properties("${CMAKE_SOURCE_DIR}/third_party/monocypher/monocypher.c" PROPERTIES LANGUAGE CXX)
 string(REPLACE ";" " " WP_FP_TEXT "${WP_FP_FLAGS}")
 string(TOUPPER "${CMAKE_BUILD_TYPE}" WP_BUILD_TYPE_UPPER)
 string(STRIP "${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${WP_BUILD_TYPE_UPPER}}" WP_BASE_FLAGS)
@@ -65,7 +69,7 @@ target_compile_definitions(wp_engine PRIVATE WP_BUILD="${WP_BUILD}"
 set_source_files_properties(src/audio/dsp_roms.cpp PROPERTIES OBJECT_DEPENDS "${CMAKE_SOURCE_DIR}/third_party/dolphin/Data/Sys/GC/dsp_rom.bin;${CMAKE_SOURCE_DIR}/third_party/dolphin/Data/Sys/GC/dsp_coef.bin")
 target_link_libraries(wp_engine PUBLIC wp_dolphin_dsp)
 if(WIN32)
-    target_link_libraries(wp_engine PUBLIC gdi32 user32 d3d11 d3dcompiler dxgi ole32 windowscodecs dwmapi ws2_32)
+    target_link_libraries(wp_engine PUBLIC gdi32 user32 d3d11 d3dcompiler dxgi ole32 windowscodecs dwmapi ws2_32 bcrypt)
 else()
     find_package(Threads REQUIRED)
     target_link_libraries(wp_engine PUBLIC Threads::Threads)

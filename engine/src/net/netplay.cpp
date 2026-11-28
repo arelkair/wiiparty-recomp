@@ -26,6 +26,7 @@
 #endif
 
 #include "wp/build_info.h"
+#include "wp/crypto.h"
 #include "wp/determinism.h"
 #include "wp/log.h"
 #include "wp/online_profile.h"
@@ -46,11 +47,14 @@ constexpr SocketHandle kNoSocket = -1;
 using Clock = std::chrono::steady_clock;
 
 constexpr uint32_t kMagic = 0x504E5057;
-constexpr uint8_t kVersion = 1;
+constexpr uint8_t kVersion = 2;
 constexpr uint8_t kHello = 1;
 constexpr uint8_t kInput = 2;
 constexpr size_t kHeaderSize = 8;
 constexpr size_t kMaxFrames = 16;
+constexpr size_t kHelloSize = 93;
+constexpr size_t kMaxPacket = 512;
+constexpr uint32_t kPacketsPerSecond = 3000;
 constexpr size_t kMaxHashes = 2;
 constexpr uint32_t kWindow = 256;
 constexpr uint32_t kHashEvery = 120;
@@ -62,6 +66,13 @@ constexpr auto kPeerTimeout = std::chrono::seconds(30);
 
 struct Peer {
     sockaddr_in address{};
+    bool has_keys = false;
+    uint8_t public_key[crypto::kKeySize] = {};
+    uint8_t nonce[16] = {};
+    crypto::Channel channel;
+    int64_t window_second = 0;
+    uint32_t window_count = 0;
+    uint32_t rejected = 0;
     bool seen = false;
     bool saw_us = false;
     uint32_t have_until = 0;
@@ -91,6 +102,11 @@ struct State {
     uint32_t players = 2;
     uint32_t delay = 0;
     uint64_t fingerprint = 0;
+    uint8_t room_key[crypto::kKeySize] = {};
+    uint8_t hello_key[crypto::kKeySize] = {};
+    uint8_t secret_key[crypto::kKeySize] = {};
+    uint8_t public_key[crypto::kKeySize] = {};
+    uint8_t nonce[16] = {};
     SocketHandle socket = kNoSocket;
     Peer peers[kMaxPlayers];
     std::map<uint32_t, frame_input::Packed> sent;
@@ -247,7 +263,44 @@ void check_hashes(State& s) {
     }
 }
 
+bool derive_pair(State& s, uint32_t slot, Peer& peer, const uint8_t* pub, const uint8_t* nonce) {
+    uint8_t shared[crypto::kKeySize];
+    if (!crypto::exchange(s.secret_key, pub, shared)) {
+        return false;
+    }
+    bool mine_first = s.slot < slot;
+    const uint8_t* first_pub = mine_first ? s.public_key : pub;
+    const uint8_t* first_nonce = mine_first ? s.nonce : nonce;
+    const uint8_t* second_pub = mine_first ? pub : s.public_key;
+    const uint8_t* second_nonce = mine_first ? nonce : s.nonce;
+    std::vector<uint8_t> data;
+    const char label[] = "wpnp v2 pair key";
+    data.insert(data.end(), label, label + sizeof label - 1);
+    put8(data, static_cast<uint8_t>(std::min(s.slot, slot)));
+    put8(data, static_cast<uint8_t>(std::max(s.slot, slot)));
+    data.insert(data.end(), first_pub, first_pub + crypto::kKeySize);
+    data.insert(data.end(), first_nonce, first_nonce + 16);
+    data.insert(data.end(), second_pub, second_pub + crypto::kKeySize);
+    data.insert(data.end(), second_nonce, second_nonce + 16);
+    data.insert(data.end(), shared, shared + crypto::kKeySize);
+    crypto::Channel fresh;
+    crypto::keyed_hash(s.room_key, data.data(), data.size(), fresh.key, crypto::kKeySize);
+    fresh.send_id = static_cast<uint8_t>(s.slot);
+    fresh.ready = true;
+    peer.channel = fresh;
+    std::memcpy(peer.public_key, pub, crypto::kKeySize);
+    std::memcpy(peer.nonce, nonce, 16);
+    peer.has_keys = true;
+    crypto::wipe(shared, sizeof shared);
+    crypto::wipe(data.data(), data.size());
+    crypto::wipe(fresh.key, sizeof fresh.key);
+    return true;
+}
+
 void handle(State& s, const uint8_t* data, size_t size, const sockaddr_in& from) {
+    if (size < kHeaderSize || size > kMaxPacket) {
+        return;
+    }
     Reader r{data, size};
     if (r.get32() != kMagic || r.get8() != kVersion) {
         return;
@@ -262,7 +315,30 @@ void handle(State& s, const uint8_t* data, size_t size, const sockaddr_in& from)
     if (!same_address(from, peer.address)) {
         return;
     }
+    int64_t second = std::chrono::duration_cast<std::chrono::seconds>(Clock::now().time_since_epoch()).count();
+    if (second != peer.window_second) {
+        peer.window_second = second;
+        peer.window_count = 0;
+    }
+    if (++peer.window_count > kPacketsPerSecond) {
+        return;
+    }
     if (type == kHello) {
+        if (size != kHelloSize) {
+            return;
+        }
+        uint8_t expected[16];
+        crypto::keyed_hash(s.hello_key, data, size - 16, expected, 16);
+        if (!crypto::equal16(expected, data + size - 16)) {
+            if (peer.rejected++ < 3) {
+                log::write("net", "a packet claiming to be slot %u did not pass the room check and was dropped", slot);
+            }
+            return;
+        }
+        uint8_t pub[crypto::kKeySize];
+        uint8_t nonce[16];
+        r.get(pub, sizeof pub);
+        r.get(nonce, sizeof nonce);
         uint64_t fingerprint = r.get64();
         uint8_t flags = r.get8();
         uint8_t delay = r.get8();
@@ -286,38 +362,54 @@ void handle(State& s, const uint8_t* data, size_t size, const sockaddr_in& from)
         if (disc != mine.disc) {
             stop(2, "netplay: slot %u has a different disc version or different disc files", slot);
         }
+        bool changed = !peer.has_keys || (!s.active && (std::memcmp(pub, peer.public_key, sizeof pub) != 0 || std::memcmp(nonce, peer.nonce, sizeof nonce) != 0));
+        if (changed && !derive_pair(s, slot, peer, pub, nonce)) {
+            return;
+        }
+        if (!peer.has_keys) {
+            return;
+        }
         peer.seen = true;
-        if (flags & 1) {
+        if ((flags & 1) && std::memcmp(pub, peer.public_key, sizeof pub) == 0) {
             peer.saw_us = true;
         }
         return;
     }
-    if (type != kInput) {
+    if (type != kInput || !peer.has_keys) {
         return;
     }
-    uint32_t ack = r.get32();
-    uint32_t first = r.get32();
-    uint8_t count = r.get8();
-    if (!r.ok || count > kMaxFrames) {
+    uint8_t plain[kMaxPacket];
+    size_t plain_size = 0;
+    if (!crypto::open(peer.channel, slot, data, kHeaderSize, data + kHeaderSize, size - kHeaderSize, plain, plain_size)) {
+        if (peer.rejected++ < 3) {
+            log::write("net", "a packet from slot %u failed its authentication or was a repeat and was dropped", slot);
+        }
+        return;
+    }
+    Reader body{plain, plain_size};
+    uint32_t ack = body.get32();
+    uint32_t first = body.get32();
+    uint8_t count = body.get8();
+    if (!body.ok || count > kMaxFrames) {
         return;
     }
     std::vector<frame_input::Packed> frames(count);
     for (uint8_t i = 0; i < count; i++) {
-        if (!r.get(frames[i].bytes, frame_input::kPackedSize)) {
+        if (!body.get(frames[i].bytes, frame_input::kPackedSize)) {
             return;
         }
     }
-    uint8_t hash_count = r.get8();
-    if (!r.ok || hash_count > kMaxHashes) {
+    uint8_t hash_count = body.get8();
+    if (!body.ok || hash_count > kMaxHashes) {
         return;
     }
     uint32_t hash_frames[kMaxHashes];
     uint64_t hash_values[kMaxHashes];
     for (uint8_t i = 0; i < hash_count; i++) {
-        hash_frames[i] = r.get32();
-        hash_values[i] = r.get64();
+        hash_frames[i] = body.get32();
+        hash_values[i] = body.get64();
     }
-    if (!r.ok) {
+    if (!body.ok) {
         return;
     }
     peer.seen = true;
@@ -355,6 +447,8 @@ void send_hello(State& s) {
         }
         std::vector<uint8_t> packet;
         header(packet, kHello);
+        packet.insert(packet.end(), s.public_key, s.public_key + crypto::kKeySize);
+        packet.insert(packet.end(), s.nonce, s.nonce + 16);
         put64(packet, s.fingerprint);
         put8(packet, s.peers[p].seen ? 1 : 0);
         put8(packet, static_cast<uint8_t>(s.delay));
@@ -363,6 +457,9 @@ void send_hello(State& s) {
         put8(packet, mine.pal60);
         put8(packet, mine.widescreen);
         put64(packet, mine.disc);
+        uint8_t mac[16];
+        crypto::keyed_hash(s.hello_key, packet.data(), packet.size(), mac, 16);
+        packet.insert(packet.end(), mac, mac + 16);
         send_to(s.peers[p], packet);
     }
 }
@@ -374,33 +471,40 @@ void send_inputs(State& s) {
             continue;
         }
         Peer& peer = s.peers[p];
+        if (!peer.has_keys) {
+            continue;
+        }
         minimum_ack = std::min(minimum_ack, peer.acked);
-        std::vector<uint8_t> packet;
-        header(packet, kInput);
-        put32(packet, peer.have_until);
+        std::vector<uint8_t> body;
+        put32(body, peer.have_until);
         uint32_t first = std::max(peer.acked + 1, s.delay + 1);
         auto it = s.sent.lower_bound(first);
         uint32_t count = 0;
         for (auto scan = it; scan != s.sent.end() && count < kMaxFrames && scan->first == first + count; ++scan) {
             count++;
         }
-        put32(packet, first);
-        put8(packet, static_cast<uint8_t>(count));
+        put32(body, first);
+        put8(body, static_cast<uint8_t>(count));
         for (uint32_t i = 0; i < count; i++, ++it) {
             for (size_t b = 0; b < frame_input::kPackedSize; b++) {
-                put8(packet, it->second.bytes[b]);
+                put8(body, it->second.bytes[b]);
             }
         }
         size_t hashes = std::min(kMaxHashes, s.local_hashes.size());
-        put8(packet, static_cast<uint8_t>(hashes));
+        put8(body, static_cast<uint8_t>(hashes));
         auto hash_it = s.local_hashes.end();
         for (size_t i = 0; i < hashes; i++) {
             --hash_it;
         }
         for (size_t i = 0; i < hashes; i++, ++hash_it) {
-            put32(packet, hash_it->first);
-            put64(packet, hash_it->second);
+            put32(body, hash_it->first);
+            put64(body, hash_it->second);
         }
+        std::vector<uint8_t> packet;
+        header(packet, kInput);
+        uint8_t sealed[kMaxPacket];
+        size_t sealed_size = crypto::seal(peer.channel, packet.data(), kHeaderSize, body.data(), body.size(), sealed);
+        packet.insert(packet.end(), sealed, sealed + sealed_size);
         send_to(peer, packet);
     }
     if (minimum_ack != UINT32_MAX) {
@@ -505,6 +609,15 @@ void start() {
     s.slot = slot_text ? static_cast<uint32_t>(std::atoi(slot_text)) : 0;
     s.delay = frame_input::delay();
     s.fingerprint = fnv(build_info::fingerprint());
+    if (!crypto::parse_secret(std::getenv("WP_NET_SECRET"), s.room_key)) {
+        stop(2, "netplay: WP_NET_SECRET must be 64 hexadecimal characters (the 32 byte secret of the room)");
+    }
+    const char hello_label[] = "wpnp v2 hello mac";
+    crypto::keyed_hash(s.room_key, reinterpret_cast<const uint8_t*>(hello_label), sizeof hello_label - 1, s.hello_key, crypto::kKeySize);
+    crypto::exchange_key_pair(s.secret_key, s.public_key);
+    if (!crypto::random_bytes(s.nonce, sizeof s.nonce)) {
+        stop(2, "netplay: the system random generator failed");
+    }
     if (const char* text = std::getenv("WP_NET_LOSS")) {
         s.loss_percent = std::clamp(std::atoi(text), 0, 90);
     }

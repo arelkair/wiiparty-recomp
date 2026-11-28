@@ -112,6 +112,13 @@ All components adapted from the **Dolphin Emulator** originate from a source sna
 - **Copyright:** Copyright (c) 2017 Sean Barrett.
 - **License:** dual licensed, **MIT License** or public domain (Unlicense), at the user's choice; the MIT terms are used here, which are compatible with GPL-3.0-or-later. The license text is at the end of the file.
 
+### Monocypher
+- **Repository Files:** `third_party/monocypher/monocypher.c`, `monocypher.h` and `LICENCE.md`, unmodified, with a `README.md` that records where they came from and their SHA-256.
+- **Usage Area:** the authenticated encryption of the development online transport (`engine/src/net/crypto.cpp`): X25519 key exchange, BLAKE2b keyed hashing and XChaCha20-Poly1305. It is compiled as C++ with the engine.
+- **Upstream Origin:** https://monocypher.org/, version 4.0.2, the official release tarball (also compared with the git tag `4.0.2` of https://github.com/LoupVaillant/Monocypher; only the version line differs).
+- **Copyright:** Copyright (c) 2017-2023 Loup Vaillant, 2017-2019 Michael Savage, 2017-2023 Fabio Scotoni.
+- **License:** dual licensed, **BSD-2-Clause** or **CC0-1.0**, at the user's choice; the BSD terms are used here, which are compatible with GPL-3.0-or-later. The license text is in `third_party/monocypher/LICENCE.md` and at the top of each file.
+
 ## Externally Linked Libraries (Permissive Licenses)
 
 These dependencies are dynamically linked during runtime or retrieved through automated build scripts; no code is hosted directly inside the repository.
