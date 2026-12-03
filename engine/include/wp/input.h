@@ -52,6 +52,7 @@ Sample sample(uint32_t channel);
 Sample local_sample(uint32_t channel);
 double take_sample_seconds(uint32_t& calls);
 bool wakes_remote(uint32_t channel);
+void note_focus_lost();
 void note_wheel(int delta);
 const keymap::Bindings& bindings();
 void set_blocked(bool blocked);

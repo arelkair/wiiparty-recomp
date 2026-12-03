@@ -151,6 +151,9 @@ void apply_option(HWND window, const std::string& key) {
 
 LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
     switch (message) {
+    case WM_KILLFOCUS:
+        input::note_focus_lost();
+        return DefWindowProc(window, message, wparam, lparam);
     case WM_CLOSE:
     case WM_DESTROY:
         log::write("boot", "exit code 0");
