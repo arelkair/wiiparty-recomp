@@ -121,7 +121,7 @@ The project's scope is the original game, faithful and optimized.
 | Feature | Notes |
 | :--- | :--- |
 | **Ultrawide support** | Wider-than-16:9 windows without stretching the picture. Not started. |
-| **Online play with friends** | A fourth, green **Online** button next to the three buttons at the bottom of the main menu. There is no server: players connect directly, and the game exchanges only each player's inputs in lockstep. Not started. |
+| **Online play with friends** | The launcher offers an experimental LAN room for two to four players. Internet play over a shared mesh VPN uses the same room. The in-game interface is planned. |
 
 The launcher has a Miis page that links an online Mii editor and loads the Wii Mii files made with it (.mii files or a Wii Mii database) into the console Miis the game lists, up to 100. A Mii editor of its own is not planned.
 

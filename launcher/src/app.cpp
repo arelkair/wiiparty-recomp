@@ -566,7 +566,7 @@ void App::wake() {
 }
 
 bool App::busy() const {
-    return runner_.running() || capturing_ >= 0;
+    return runner_.running() || capturing_ >= 0 || lan_open_;
 }
 
 bool App::quit() const {
@@ -790,6 +790,7 @@ void App::frame() {
     titlebar::draw(window_, viewport->Pos, viewport->Size.x);
     restore_modal();
     repair_modal();
+    lan_modal();
     ImGui::End();
 }
 
@@ -928,6 +929,14 @@ void App::play_panel(float width, float height) {
     ui::gap(26);
     if (ui::button(t.play, Kind::Primary, 180.0f, true, 48.0f)) {
         play();
+    }
+    if (value("online.enabled") == "1") {
+        ImGui::SameLine();
+        if (ui::button("LAN multiplayer", Kind::Secondary, 170.0f, !busy() && !swap_pending_, 48.0f)) {
+            lan_addresses_ = lan_lobby::local_addresses();
+            lan_address_index_ = 0;
+            lan_open_ = true;
+        }
     }
     if (!result_.empty()) {
         ui::gap(14);
@@ -1210,6 +1219,13 @@ void App::settings_page(float width) {
         bool on = pref("offline") == "1";
         if (ui::toggle("offline", on)) {
             set_pref("offline", on ? "0" : "1");
+        }
+    });
+    inset_separator(width);
+    row(width, "LAN multiplayer", "Enable direct multiplayer on a local network or mesh VPN.", 42.0f, 24.0f, [&] {
+        bool on = value("online.enabled") == "1";
+        if (ui::toggle("lan-multiplayer", on)) {
+            store("online.enabled", on ? "0" : "1");
         }
     });
     inset_separator(width);
