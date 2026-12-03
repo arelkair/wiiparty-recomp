@@ -46,6 +46,24 @@ target_compile_definitions(imgui PUBLIC IMGUI_DEFINE_MATH_OPERATORS IMGUI_DISABL
 target_link_libraries(imgui PUBLIC SDL3::SDL3-static)
 
 set(WP_ENGINE "${CMAKE_CURRENT_SOURCE_DIR}/../engine")
+find_package(Threads REQUIRED)
+add_library(wp_lan_lobby STATIC
+    src/lan_lobby.cpp
+    ${WP_ENGINE}/src/net/crypto.cpp
+    ${WP_ENGINE}/../third_party/monocypher/monocypher.c)
+target_include_directories(wp_lan_lobby PUBLIC src PRIVATE ${WP_ENGINE}/include ${WP_ENGINE}/../third_party/monocypher)
+target_link_libraries(wp_lan_lobby PRIVATE Threads::Threads)
+if(WIN32)
+    target_link_libraries(wp_lan_lobby PRIVATE ws2_32 bcrypt iphlpapi)
+endif()
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(lan_lobby_test tests/lan_lobby_test.cpp)
+    target_link_libraries(lan_lobby_test PRIVATE wp_lan_lobby)
+    add_test(NAME lan_lobby_test COMMAND lan_lobby_test)
+endif()
+
 add_executable(launcher WIN32
     src/main.cpp
     src/app.cpp
@@ -69,6 +87,7 @@ add_executable(launcher WIN32
     src/app_captures.cpp
     src/app_miis.cpp
     src/app_system.cpp
+    src/app_lan.cpp
     src/determinism_check.cpp
     src/determinism_judge.cpp
     src/pad_svg.cpp
@@ -88,7 +107,7 @@ target_include_directories(launcher PRIVATE ${WP_ENGINE}/include src)
 target_include_directories(launcher SYSTEM PRIVATE ${WP_ENGINE}/../third_party/stb ${WP_ENGINE}/../third_party/nanosvg)
 target_compile_definitions(launcher PRIVATE WP_LAUNCHER_VERSION="${WP_LAUNCHER_VERSION}" WP_LAUNCHER_BUILD="${WP_LAUNCHER_BUILD}" WP_DISCORD_APP_ID="${WP_DISCORD_APP_ID}")
 target_compile_options(launcher PRIVATE -Wall -Wextra)
-target_link_libraries(launcher PRIVATE imgui)
+target_link_libraries(launcher PRIVATE imgui wp_lan_lobby)
 
 if(WIN32)
     target_sources(launcher PRIVATE res/launcher.rc)

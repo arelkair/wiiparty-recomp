@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "determinism_check.h"
+#include "lan_lobby.h"
 #include "pad_svg.h"
 #include "project.h"
 #include "runner.h"
@@ -74,6 +75,7 @@ private:
     void page(float width, float height);
     void game_page(float width, float height);
     void play_panel(float width, float height);
+    void lan_modal();
     void install_panel(float width);
     void progress_panel(float width, float height);
     void update_presence();
@@ -155,6 +157,12 @@ private:
     bool started_ = false;
     std::vector<std::string> log_;
     std::string result_;
+    lan_lobby::Lobby lan_lobby_;
+    std::vector<std::string> lan_addresses_;
+    size_t lan_address_index_ = 0;
+    char lan_invite_[160] = {};
+    int lan_port_ = lan_lobby::kDefaultPort;
+    bool lan_open_ = false;
     Outcome outcome_ = Outcome::None;
     std::string disc_;
     std::vector<wp::saves::Backup> backups_;

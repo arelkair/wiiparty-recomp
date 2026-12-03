@@ -12,6 +12,12 @@
 - Checked all nine launcher pages with `interface_language=tr` at the default height and with `--screenshot-height 4400`. Inspected the Turkish F10 images rendered by `runtime_tests` with `WP_MENU_PNG` at the 480, 720, and 1080 test sizes. The captured Turkish text fit and displayed its glyphs. Both embedded Inter weights contain all 12 Turkish letters, which the ImGui SDL renderer loads on demand.
 - The launcher captures cover a checkout without an installed game. Play and update views, dialogs, populated saves and media, controller hardware, and non-Windows UI were outside the visual check. Missing generated game code prevented a full game build and live F10 check. The game description passed a C++ syntax check. Live Discord presence and backup date formatting were not exercised.
 
+## Experimental LAN rooms
+
+- The launcher hosts or joins a room over TCP, hands out an authenticated roster of two to four players and starts the existing encrypted UDP lockstep runtime with it. Guests send the launcher version in the join request and the host turns away a different version, so a mismatch shows in the room instead of after the game starts.
+- `WP_NET_BIND_LOCAL` binds the game socket to the address used in the room, and `WP_NET_SHOW_ERRORS` shows a fatal netplay error in a dialog when the game has a window.
+- Verified on Windows: `lan_lobby_test` (invalid secret, different version, duplicate port, four slots, fifth player turned away, a player leaving, match handoff), and two headless game processes on loopback with a four-frame delay reaching ten matching state hashes, also with 5% loss, 18 ms latency and 5 ms jitter, and reporting a killed peer with exit code 4. Not yet verified: two PCs, a mesh VPN and four game processes.
+
 ## State
 
 - Toolchain: CMake 4.4, Ninja, GCC 15.2 (MinGW-w64), Rust/Cargo, Python 3.12, JDK 25, nodtool 1.4.4. No PPC cross-compiler (not needed: this is recompilation, not matching)
