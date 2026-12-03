@@ -20,9 +20,9 @@ namespace {
 constexpr const char* kReleases = "https://github.com/arelkair/wiiparty-recomp/releases";
 constexpr const char* kSource = "https://github.com/arelkair/wiiparty-recomp";
 constexpr const char* kLargeImage = "logo";
-constexpr const char* kLanguageCodes[game::kPresenceLanguages] = {"en", "es", "gl", "de", "fr", "it", "nl"};
-constexpr const char* kDownload[game::kPresenceLanguages] = {"Get", "Descargar", "Descargar", "Herunterladen", "Télécharger", "Scarica", "Downloaden"};
-constexpr const char* kSourceCode[game::kPresenceLanguages] = {"Source code", "Código fuente", "Código fonte", "Quellcode", "Code source", "Codice sorgente", "Broncode"};
+constexpr const char* kLanguageCodes[game::kPresenceLanguages] = {"en", "es", "gl", "de", "fr", "it", "nl", "tr"};
+constexpr const char* kDownload[game::kPresenceLanguages] = {"Get", "Descargar", "Descargar", "Herunterladen", "Télécharger", "Scarica", "Downloaden", "İndir:"};
+constexpr const char* kSourceCode[game::kPresenceLanguages] = {"Source code", "Código fuente", "Código fonte", "Quellcode", "Code source", "Codice sorgente", "Broncode", "Kaynak kodu"};
 
 std::string g_modules;
 std::string g_published;
