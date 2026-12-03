@@ -24,6 +24,9 @@
 #include <sys/socket.h>
 #include <unistd.h>
 #endif
+#ifdef WP_SDL_PLATFORM
+#include <SDL3/SDL.h>
+#endif
 
 #include "wp/build_info.h"
 #include "wp/crypto.h"
@@ -138,6 +141,13 @@ uint64_t fnv(const char* text) {
     log::write("net", "%s", message);
     std::fprintf(stderr, "%s\n", message);
     std::fflush(stderr);
+    if (std::getenv("WP_NET_SHOW_ERRORS") && !std::getenv("WP_HEADLESS")) {
+#ifdef _WIN32
+        MessageBoxA(nullptr, message, "Wii Party Recomp LAN match", MB_OK | MB_ICONERROR);
+#elif defined(WP_SDL_PLATFORM)
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Wii Party Recomp LAN match", message, nullptr);
+#endif
+    }
     std::_Exit(code);
 }
 
@@ -685,7 +695,9 @@ void start() {
     WSAIoctl(s.socket, _WSAIOW(IOC_VENDOR, 12), &no_reset, sizeof no_reset, nullptr, 0, &returned, nullptr, nullptr);
 #endif
     sockaddr_in local = s.peers[s.slot].address;
-    local.sin_addr.s_addr = htonl(INADDR_ANY);
+    if (!std::getenv("WP_NET_BIND_LOCAL")) {
+        local.sin_addr.s_addr = htonl(INADDR_ANY);
+    }
     if (bind(s.socket, reinterpret_cast<sockaddr*>(&local), sizeof local) != 0) {
         stop(2, "netplay: cannot bind the port of slot %u", s.slot);
     }
