@@ -59,12 +59,12 @@ int main() {
 
     extra.join(open_room.invite, first_guest_port, "test 2");
     Snapshot mismatch = wait_for(extra, Status::Error);
-    check(mismatch.status == Status::Error && mismatch.error.find("different version") != std::string::npos && host.snapshot().players.size() == 1,
+    check(mismatch.status == Status::Error && mismatch.error == lan_lobby::Error::VersionMismatch && host.snapshot().players.size() == 1,
           "reject different build");
 
     first.join(open_room.invite, 0, kBuild);
     Snapshot duplicate = wait_for(first, Status::Error);
-    check(duplicate.status == Status::Error && duplicate.error.find("game port") != std::string::npos, "reject duplicate endpoint");
+    check(duplicate.status == Status::Error && duplicate.error == lan_lobby::Error::DuplicatePort, "reject duplicate endpoint");
 
     first.join(open_room.invite, first_guest_port, kBuild);
     check(wait_for(first, Status::Waiting, 2).players.size() == 2, "join first client");
@@ -78,7 +78,7 @@ int main() {
     check(wait_for(second, Status::Waiting, 4).players.size() == 4, "fill four slots");
     extra.join(open_room.invite, first_guest_port + 3, kBuild);
     Snapshot full = wait_for(extra, Status::Error);
-    check(full.status == Status::Error && full.error.find("full") != std::string::npos, "reject fifth player");
+    check(full.status == Status::Error && full.error == lan_lobby::Error::Full, "reject fifth player");
 
     host.start_match();
     Snapshot starting_host = wait_for(host, Status::Ready);
