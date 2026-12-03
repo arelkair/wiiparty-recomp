@@ -26,6 +26,7 @@ const Option kBaseOptions[] = {
     {"video.fullscreen", "0"},
     {"video.copy_filter", "1"},
     {"video.copy_wait", "0"},
+    {"video.prefer_discrete_gpu", "1"},
     {"video.dump_textures", "0"},
     {"video.custom_textures", "1"},
     {"input.gamepads", "1"},
