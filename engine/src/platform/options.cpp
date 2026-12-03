@@ -97,6 +97,9 @@ std::vector<std::string> choices(const std::string& key) {
         }
         return scales;
     }
+    if (key == "video.gpu") {
+        return {"auto", "power_saving", "system"};
+    }
     if (key == "system.interface_language") {
         return {"en", "es", "gl", "tr"};
     }
@@ -120,6 +123,11 @@ std::string shown_value(const std::string& key, const std::string& value) {
     const ui::Text& text = ui::text();
     if (key == "video.scale") {
         return value == "1" ? text.menu_native : value + "x";
+    }
+    if (key == "video.gpu") {
+        std::string label = "video.gpu." + value;
+        const char* shown = ui::label(label.c_str());
+        return label == shown ? value : shown;
     }
     if (key == "system.interface_language") {
         return value == "es" ? "Español" : value == "gl" ? "Galego" : value == "tr" ? "Türkçe" : "English";
