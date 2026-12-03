@@ -566,7 +566,7 @@ void App::wake() {
 }
 
 bool App::busy() const {
-    return runner_.running() || capturing_ >= 0 || lan_open_;
+    return runner_.running() || capturing_ >= 0 || lan_active();
 }
 
 bool App::quit() const {
@@ -790,7 +790,7 @@ void App::frame() {
     titlebar::draw(window_, viewport->Pos, viewport->Size.x);
     restore_modal();
     repair_modal();
-    lan_modal();
+    lan_update();
     ImGui::End();
 }
 
@@ -804,7 +804,7 @@ void App::sidebar(float height) {
     ImGui::SetCursorScreenPos(origin + ImVec2(px(76), px(51)));
     ui::text("Recomp", Font::Regular, ui::size::kDetail, p.secondary);
     const Texts& t = texts();
-    const char* names[] = {t.game, t.settings, t.saves, t.controls, t.page_textures, wp::ui::label("mii.title"), t.page_captures, t.page_system, t.licenses};
+    const char* names[] = {t.game, t.page_multiplayer, t.settings, t.saves, t.controls, t.page_textures, wp::ui::label("mii.title"), t.page_captures, t.page_system, t.licenses};
     float top = px(100);
     float step = px(36) + px(2);
     ImGuiID indicator = ImHashStr("nav-indicator");
@@ -830,7 +830,7 @@ void App::page(float width, float height) {
     ImVec2 origin = ImGui::GetCursorScreenPos();
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(px(kPagePaddingX), px(kPagePaddingTop) + std::round((1.0f - shown) * px(10))));
     ImGui::PushStyleColor(ImGuiCol_ChildBg, ui::palette().background);
-    bool scrolls = page_ == Page::Settings || page_ == Page::Saves || page_ == Page::Controls || page_ == Page::Textures || page_ == Page::Miis || page_ == Page::Captures ||
+    bool scrolls = page_ == Page::Multiplayer || page_ == Page::Settings || page_ == Page::Saves || page_ == Page::Controls || page_ == Page::Textures || page_ == Page::Miis || page_ == Page::Captures ||
                    page_ == Page::System;
     ImGui::BeginChild(static_cast<int>(page_) + 100, ImVec2(width, height), ImGuiChildFlags_AlwaysUseWindowPadding,
                       scrolls ? ImGuiWindowFlags_None : ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
@@ -839,6 +839,9 @@ void App::page(float width, float height) {
     switch (page_) {
     case Page::Game:
         game_page(content, available);
+        break;
+    case Page::Multiplayer:
+        multiplayer_page(content);
         break;
     case Page::Settings:
         settings_page(content);
@@ -929,14 +932,6 @@ void App::play_panel(float width, float height) {
     ui::gap(26);
     if (ui::button(t.play, Kind::Primary, 180.0f, true, 48.0f)) {
         play();
-    }
-    if (value("online.enabled") == "1") {
-        ImGui::SameLine();
-        if (ui::button("LAN multiplayer", Kind::Secondary, 170.0f, !busy() && !swap_pending_, 48.0f)) {
-            lan_addresses_ = lan_lobby::local_addresses();
-            lan_address_index_ = 0;
-            lan_open_ = true;
-        }
     }
     if (!result_.empty()) {
         ui::gap(14);
@@ -1219,13 +1214,6 @@ void App::settings_page(float width) {
         bool on = pref("offline") == "1";
         if (ui::toggle("offline", on)) {
             set_pref("offline", on ? "0" : "1");
-        }
-    });
-    inset_separator(width);
-    row(width, "LAN multiplayer", "Enable direct multiplayer on a local network or mesh VPN.", 42.0f, 24.0f, [&] {
-        bool on = value("online.enabled") == "1";
-        if (ui::toggle("lan-multiplayer", on)) {
-            store("online.enabled", on ? "0" : "1");
         }
     });
     inset_separator(width);

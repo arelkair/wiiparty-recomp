@@ -104,9 +104,10 @@ Online play needs two different PCs to compute the same game state. The check le
 
 ## Experimental LAN rooms
 
-1. Install the same compatible game build and disc version on each PC. In launcher **Settings**, turn on **LAN multiplayer**, then open **LAN multiplayer** from **Game**.
-2. The host selects an IPv4 interface and creates a room. Pick Wi-Fi or Ethernet on the same local network, or the virtual adapter when everyone uses the same mesh VPN. Copy the invitation and share it privately with the players. It contains the host address, port and a random session credential. The invitation expires when the room closes or starts, or after ten minutes.
-3. Guests paste the invitation and select **Join room**. Each PC uses its own keyboard, mouse or configured controller. The room turns away a guest whose launcher version differs from the host's. The host selects **Start match** once everyone has joined. Each PC runs its own copy with the canonical English PAL60 profile and a four-frame input delay. The match uses the separate online save and Mii data.
+1. Install the same version of Wii Party Recomp and the same disc version on each PC, then open the launcher's **Multiplayer** page.
+2. Under **Connection**, the host picks the network address: Wi-Fi or Ethernet on the same local network, or the VPN adapter (labelled Tailscale, Radmin VPN or Hamachi) when everyone uses the same mesh VPN. The port and the input delay (2 to 8 frames, default 4) are set there too; the host's input delay applies to every player. The launcher remembers these choices.
+3. The host selects **Create room** and **Copy invitation**, and shares the invitation privately. It contains the host address, port and a random session credential, and expires when the room closes or starts, or after ten minutes.
+4. Guests paste the invitation and select **Join**. The room turns away a guest whose launcher version differs from the host's. The host selects **Start match** once everyone has joined. Each PC runs its own copy with the canonical English PAL60 profile and uses its own keyboard, mouse or configured controller. The match uses the separate online save and Mii data.
 
 Allow launcher TCP on the host and game UDP on every player's chosen local port if the firewall asks. The default is 41271 for both protocols. Every player must be reachable by every other player on the advertised IPv4 endpoints. If testing two instances on one PC, use 127.0.0.1 and different local ports. The game logs each slot to `logs/lan-player-N.log`. Both logs should contain `all 2 players connected` and `state hash agrees` during a successful two-player smoke test. Start a new room after a disconnect.
 

@@ -4,6 +4,7 @@
 #include <array>
 #include <charconv>
 #include <chrono>
+#include <cstdio>
 #include <cstring>
 #include <string_view>
 #include <utility>
@@ -50,7 +51,7 @@ constexpr uint8_t kProtocol[] = {'W', 'P', 'L', 2};
 constexpr char kInvitePrefix[] = "WP1-";
 constexpr size_t kEndpointSize = 6;
 constexpr size_t kNonceSize = 16;
-constexpr size_t kPayloadSize = 3 + kMaxPlayers * kEndpointSize;
+constexpr size_t kPayloadSize = 4 + kMaxPlayers * kEndpointSize;
 constexpr size_t kPacketSize = kPayloadSize + crypto::kOverhead;
 using Key = std::array<uint8_t, crypto::kKeySize>;
 using Payload = std::array<uint8_t, kPayloadSize>;
@@ -375,9 +376,9 @@ uint64_t build_id(std::string_view build) {
     return hash;
 }
 
-Payload encode_roster(Message type, const std::vector<Endpoint>& room, size_t slot) {
-    Payload payload{type, static_cast<uint8_t>(room.size()), static_cast<uint8_t>(slot)};
-    uint8_t* bytes = payload.data() + 3;
+Payload encode_roster(Message type, const std::vector<Endpoint>& room, size_t slot, uint32_t input_delay) {
+    Payload payload{type, static_cast<uint8_t>(room.size()), static_cast<uint8_t>(slot), static_cast<uint8_t>(input_delay)};
+    uint8_t* bytes = payload.data() + 4;
     for (const Endpoint& player : room) {
         std::memcpy(bytes, &player.address.sin_addr.s_addr, 4);
         write_port(ntohs(player.address.sin_port), bytes + 4);
@@ -389,11 +390,11 @@ Payload encode_roster(Message type, const std::vector<Endpoint>& room, size_t sl
 bool decode_roster(const Payload& payload, const Endpoint& local, const Endpoint& host, std::vector<Endpoint>& room) {
     size_t count = payload[1];
     size_t slot = payload[2];
-    if (count < 2 || count > kMaxPlayers || slot == 0 || slot >= count) {
+    if (count < 2 || count > kMaxPlayers || slot == 0 || slot >= count || payload[3] < kMinInputDelay || payload[3] > kMaxInputDelay) {
         return false;
     }
     room.clear();
-    const uint8_t* bytes = payload.data() + 3;
+    const uint8_t* bytes = payload.data() + 4;
     for (size_t player = 0; player < count; ++player, bytes += kEndpointSize) {
         Endpoint entry;
         entry.address.sin_family = AF_INET;
@@ -424,9 +425,10 @@ std::vector<std::string> player_names(const std::vector<Endpoint>& room) {
     return names;
 }
 
-Launch launch_info(const std::vector<Endpoint>& room, uint32_t slot, const Key& key) {
+Launch launch_info(const std::vector<Endpoint>& room, uint32_t slot, const Key& key, uint32_t input_delay) {
     Launch launch;
     launch.slot = slot;
+    launch.input_delay = input_delay;
     launch.local_ipv4 = ipv4(room[slot]);
     Key secret{};
     constexpr uint8_t label[] = "WP LAN game secret v1";
@@ -449,9 +451,9 @@ Snapshot error(std::string message) {
     return result;
 }
 
-bool finish_match(std::vector<Peer>& peers, const std::vector<Endpoint>& room, const std::atomic<bool>& cancelled) {
+bool finish_match(std::vector<Peer>& peers, const std::vector<Endpoint>& room, uint32_t input_delay, const std::atomic<bool>& cancelled) {
     for (size_t i = 0; i < peers.size(); ++i) {
-        if (!send_message(peers[i], encode_roster(Prepare, room, i + 1), cancelled)) {
+        if (!send_message(peers[i], encode_roster(Prepare, room, i + 1, input_delay), cancelled)) {
             return false;
         }
     }
@@ -522,7 +524,28 @@ std::vector<std::string> local_addresses() {
         freeifaddrs(first);
     }
 #endif
-    std::stable_partition(addresses.begin(), addresses.end(), [](const std::string& ip) { return ip.rfind("127.", 0) != 0; });
+    auto rank = [](const std::string& ip) {
+        unsigned a = 0;
+        unsigned b = 0;
+        std::sscanf(ip.c_str(), "%u.%u", &a, &b);
+        if (a == 192 && b == 168) {
+            return 0;
+        }
+        if (a == 10 || (a == 172 && b >= 16 && b <= 31)) {
+            return 1;
+        }
+        if ((a == 100 && b >= 64 && b <= 127) || a == 25 || a == 26) {
+            return 2;
+        }
+        if (a == 127) {
+            return 5;
+        }
+        if (a == 169 && b == 254) {
+            return 4;
+        }
+        return 3;
+    };
+    std::stable_sort(addresses.begin(), addresses.end(), [&](const std::string& x, const std::string& y) { return rank(x) < rank(y); });
     return addresses;
 }
 
@@ -530,10 +553,11 @@ Lobby::~Lobby() {
     cancel();
 }
 
-void Lobby::host(std::string ipv4, uint16_t port, std::string_view build) {
+void Lobby::host(std::string ipv4, uint16_t port, std::string_view build, uint32_t input_delay) {
     cancel();
     publish(Snapshot{Status::Connecting, {}, {}, {}, {}});
-    worker_ = std::thread(&Lobby::host_worker, this, std::move(ipv4), port, build_id(build));
+    input_delay = std::clamp(input_delay, kMinInputDelay, kMaxInputDelay);
+    worker_ = std::thread(&Lobby::host_worker, this, std::move(ipv4), port, build_id(build), input_delay);
 }
 
 void Lobby::join(std::string invite, uint16_t local_udp_port, std::string_view build) {
@@ -566,7 +590,7 @@ void Lobby::publish(Snapshot snapshot) {
     snapshot_ = std::move(snapshot);
 }
 
-void Lobby::host_worker(std::string ip, uint16_t port, uint64_t build) {
+void Lobby::host_worker(std::string ip, uint16_t port, uint64_t build, uint32_t input_delay) {
     Network network;
     Endpoint local;
     if (!network.ready || !endpoint(ip, port, local)) {
@@ -595,8 +619,8 @@ void Lobby::host_worker(std::string ip, uint16_t port, uint64_t build) {
         if (start_requested_.exchange(false) && !peers.empty()) {
             room = roster(local, peers);
             publish(Snapshot{Status::Starting, {}, player_names(room), {}, {}});
-            if (finish_match(peers, room, cancelled_)) {
-                publish(Snapshot{Status::Ready, {}, player_names(room), {}, launch_info(room, 0, room_key)});
+            if (finish_match(peers, room, input_delay, cancelled_)) {
+                publish(Snapshot{Status::Ready, {}, player_names(room), {}, launch_info(room, 0, room_key, input_delay)});
             } else if (!cancelled_) {
                 publish(error("A player disconnected before the match could start."));
             }
@@ -636,7 +660,7 @@ void Lobby::host_worker(std::string ip, uint16_t port, uint64_t build) {
                 removed = false;
                 room = roster(local, peers);
                 for (size_t i = 0; i < peers.size(); ++i) {
-                    if (!send_message(peers[i], encode_roster(Roster, room, i + 1), cancelled_)) {
+                    if (!send_message(peers[i], encode_roster(Roster, room, i + 1, input_delay), cancelled_)) {
                         peers.erase(peers.begin() + i);
                         removed = true;
                         break;
@@ -704,9 +728,10 @@ void Lobby::join_worker(std::string invite, uint16_t local_udp_port, uint64_t bu
         }
         if (response[0] == Prepare) {
             const uint32_t slot = response[2];
+            const uint32_t input_delay = response[3];
             publish(Snapshot{Status::Starting, {}, player_names(room), {}, {}});
             if (send_message(peer, Payload{Acknowledge}, cancelled_) && receive_message(peer, response, cancelled_, 4 * kIoTimeout) && response[0] == Start) {
-                publish(Snapshot{Status::Ready, {}, player_names(room), {}, launch_info(room, slot, room_key)});
+                publish(Snapshot{Status::Ready, {}, player_names(room), {}, launch_info(room, slot, room_key, input_delay)});
                 crypto::wipe(room_key.data(), room_key.size());
                 return;
             }

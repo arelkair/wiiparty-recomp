@@ -45,7 +45,7 @@ struct Capture {
     bool selected = false;
 };
 
-enum class Page { Game, Settings, Saves, Controls, Textures, Miis, Captures, System, Licenses, Count };
+enum class Page { Game, Multiplayer, Settings, Saves, Controls, Textures, Miis, Captures, System, Licenses, Count };
 
 class App {
 public:
@@ -75,7 +75,10 @@ private:
     void page(float width, float height);
     void game_page(float width, float height);
     void play_panel(float width, float height);
-    void lan_modal();
+    void multiplayer_page(float width);
+    void lan_update();
+    void lan_refresh_addresses();
+    bool lan_active() const;
     void install_panel(float width);
     void progress_panel(float width, float height);
     void update_presence();
@@ -159,7 +162,10 @@ private:
     size_t lan_address_index_ = 0;
     char lan_invite_[160] = {};
     int lan_port_ = lan_lobby::kDefaultPort;
-    bool lan_open_ = false;
+    int lan_input_delay_ = static_cast<int>(lan_lobby::kDefaultInputDelay);
+    bool lan_scanned_ = false;
+    bool lan_copied_ = false;
+    std::string lan_error_;
     Outcome outcome_ = Outcome::None;
     std::string disc_;
     std::vector<wp::saves::Backup> backups_;

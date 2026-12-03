@@ -287,6 +287,7 @@ constexpr Texts kEnglish = {
     "Installing the game, %1%",
     "Get Wii Party Recomp",
     "Source code",
+    "Multiplayer",
 };
 
 constexpr Texts kSpanish = {
@@ -572,6 +573,7 @@ constexpr Texts kSpanish = {
     "Instalando el juego, %1%",
     "Descargar Wii Party Recomp",
     "Código fuente",
+    "Multijugador",
 };
 
 constexpr Texts kGalician = {
@@ -858,6 +860,7 @@ constexpr Texts kGalician = {
     "Instalando o xogo, %1%",
     "Descargar Wii Party Recomp",
     "Código fonte",
+    "Multixogador",
 };
 
 struct Detail {

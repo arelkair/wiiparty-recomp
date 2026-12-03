@@ -286,6 +286,7 @@ struct Texts {
     const char* presence_installing;
     const char* presence_download;
     const char* presence_source;
+    const char* page_multiplayer;
 };
 
 void use_language(const std::string& code);
