@@ -444,10 +444,10 @@ Launch launch_info(const std::vector<Endpoint>& room, uint32_t slot, const Key& 
     return launch;
 }
 
-Snapshot error(std::string message) {
+Snapshot error(Error code) {
     Snapshot result;
     result.status = Status::Error;
-    result.error = std::move(message);
+    result.error = code;
     return result;
 }
 
@@ -594,17 +594,17 @@ void Lobby::host_worker(std::string ip, uint16_t port, uint64_t build, uint32_t 
     Network network;
     Endpoint local;
     if (!network.ready || !endpoint(ip, port, local)) {
-        publish(error("Choose a valid local IPv4 address."));
+        publish(error(Error::InvalidAddress));
         return;
     }
     Socket listener = listen_at(local);
     if (!listener) {
-        publish(error("Could not open the room on that address and port."));
+        publish(error(Error::CannotOpen));
         return;
     }
     Key room_key{};
     if (!crypto::random_bytes(room_key.data(), room_key.size())) {
-        publish(error("Could not generate an invitation."));
+        publish(error(Error::NoRandom));
         return;
     }
     std::string invite = std::string(kInvitePrefix) + address_text(local) + '-' + hex(room_key);
@@ -622,14 +622,14 @@ void Lobby::host_worker(std::string ip, uint16_t port, uint64_t build, uint32_t 
             if (finish_match(peers, room, input_delay, cancelled_)) {
                 publish(Snapshot{Status::Ready, {}, player_names(room), {}, launch_info(room, 0, room_key, input_delay)});
             } else if (!cancelled_) {
-                publish(error("A player disconnected before the match could start."));
+                publish(error(Error::PlayerLeft));
             }
             crypto::wipe(room_key.data(), room_key.size());
             return;
         }
         int listening = poll(listener, false, 30ms);
         if (listening < 0) {
-            publish(error("The room connection closed."));
+            publish(error(Error::ConnectionClosed));
             crypto::wipe(room_key.data(), room_key.size());
             return;
         }
@@ -675,7 +675,7 @@ void Lobby::host_worker(std::string ip, uint16_t port, uint64_t build, uint32_t 
         for (Peer& peer : peers) {
             send_message(peer, Payload{Closed}, cancelled_);
         }
-        publish(error("The invitation expired. Open a new room to play."));
+        publish(error(Error::HostExpired));
     }
 }
 
@@ -684,7 +684,7 @@ void Lobby::join_worker(std::string invite, uint16_t local_udp_port, uint64_t bu
     Endpoint host;
     Key room_key{};
     if (!network.ready || !parse_invite(invite, host, room_key)) {
-        publish(error("The invitation code is invalid."));
+        publish(error(Error::InvalidInvite));
         return;
     }
     crypto::wipe(invite.data(), invite.size());
@@ -693,7 +693,7 @@ void Lobby::join_worker(std::string invite, uint16_t local_udp_port, uint64_t bu
     Endpoint local;
     if (!peer.socket || !read_address(peer.socket, local) || !handshake(peer.socket, room_key, false, peer.channel, cancelled_)) {
         crypto::wipe(room_key.data(), room_key.size());
-        publish(error("Could not reach the room. Check that the host is waiting on the same network."));
+        publish(error(Error::Unreachable));
         return;
     }
     const uint16_t port = local_udp_port == 0 ? ntohs(host.address.sin_port) : local_udp_port;
@@ -703,7 +703,7 @@ void Lobby::join_worker(std::string invite, uint16_t local_udp_port, uint64_t bu
     write_build(build, request.data() + 3);
     if (!send_message(peer, request, cancelled_)) {
         crypto::wipe(room_key.data(), room_key.size());
-        publish(error("Could not join the room."));
+        publish(error(Error::CannotJoin));
         return;
     }
     std::vector<Endpoint> room;
@@ -713,13 +713,13 @@ void Lobby::join_worker(std::string invite, uint16_t local_udp_port, uint64_t bu
         if (response[0] == Full || response[0] == Duplicate || response[0] == Closed || response[0] == Mismatch) {
             crypto::wipe(room_key.data(), room_key.size());
             if (response[0] == Mismatch) {
-                publish(error("The host uses a different version of Wii Party Recomp. Install the same version on every PC."));
+                publish(error(Error::VersionMismatch));
             } else if (response[0] == Full) {
-                publish(error("The room is full."));
+                publish(error(Error::Full));
             } else if (response[0] == Duplicate) {
-                publish(error("A player is already using that game port on this address."));
+                publish(error(Error::DuplicatePort));
             } else {
-                publish(error("The invitation expired. Ask the host for a new code."));
+                publish(error(Error::GuestExpired));
             }
             return;
         }
@@ -742,7 +742,7 @@ void Lobby::join_worker(std::string invite, uint16_t local_udp_port, uint64_t bu
     }
     crypto::wipe(room_key.data(), room_key.size());
     if (!cancelled_) {
-        publish(error("The room closed or the invitation is no longer valid."));
+        publish(error(Error::RoomGone));
     }
 }
 

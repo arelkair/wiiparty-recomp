@@ -17,6 +17,8 @@ constexpr uint32_t kMaxInputDelay = 8;
 
 enum class Status { Idle, Connecting, Waiting, Starting, Ready, Error };
 
+enum class Error { None, InvalidAddress, CannotOpen, NoRandom, PlayerLeft, ConnectionClosed, HostExpired, InvalidInvite, Unreachable, CannotJoin, VersionMismatch, Full, DuplicatePort, GuestExpired, RoomGone };
+
 struct Launch {
     std::string addresses;
     uint32_t slot = 0;
@@ -29,7 +31,7 @@ struct Snapshot {
     Status status = Status::Idle;
     std::string invite;
     std::vector<std::string> players;
-    std::string error;
+    Error error = Error::None;
     Launch launch;
 };
 
