@@ -304,6 +304,7 @@ struct Texts {
     const char* bindings_hold;
     const char* bindings_tilt;
     const char* bindings_more;
+    const char* page_multiplayer;
 };
 
 void use_language(const std::string& code);

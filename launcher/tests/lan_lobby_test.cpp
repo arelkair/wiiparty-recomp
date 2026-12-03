@@ -45,7 +45,7 @@ int main() {
     Lobby second;
     Lobby third;
     Lobby extra;
-    host.host("127.0.0.1", 0, kBuild);
+    host.host("127.0.0.1", 0, kBuild, 6);
     Snapshot open_room = wait_for(host, Status::Waiting, 1);
     check(open_room.status == Status::Waiting && !open_room.invite.empty(), "create room");
     const std::string& host_address = open_room.players.front();
@@ -82,7 +82,7 @@ int main() {
 
     host.start_match();
     Snapshot starting_host = wait_for(host, Status::Ready);
-    check(starting_host.status == Status::Ready && starting_host.launch.slot == 0 && starting_host.launch.local_ipv4 == "127.0.0.1" &&
+    check(starting_host.status == Status::Ready && starting_host.launch.slot == 0 && starting_host.launch.input_delay == 6 && starting_host.launch.local_ipv4 == "127.0.0.1" &&
               starting_host.launch.secret.size() == 64 && open_room.invite.find(starting_host.launch.secret) == std::string::npos,
           "host match handoff");
     const Lobby* guests[] = {&first, &third, &second};
@@ -90,7 +90,7 @@ int main() {
         Snapshot starting_guest = wait_for(*guests[i], Status::Ready);
         check(starting_guest.status == Status::Ready && starting_guest.launch.slot == i + 1 &&
                   starting_guest.launch.addresses == starting_host.launch.addresses && starting_guest.launch.secret == starting_host.launch.secret &&
-                  starting_guest.launch.local_ipv4 == starting_host.launch.local_ipv4,
+                  starting_guest.launch.local_ipv4 == starting_host.launch.local_ipv4 && starting_guest.launch.input_delay == 6,
               "guest match handoff");
     }
     host.cancel();

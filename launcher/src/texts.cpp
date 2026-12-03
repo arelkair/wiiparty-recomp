@@ -305,6 +305,7 @@ constexpr Texts kEnglish = {
     "Hold %1",
     "Tilt",
     "Other",
+    "Multiplayer",
 };
 
 constexpr Texts kSpanish = {
@@ -608,6 +609,7 @@ constexpr Texts kSpanish = {
     "Mantén %1",
     "Inclinar",
     "Otros",
+    "Multijugador",
 };
 
 constexpr Texts kGalician = {
@@ -912,6 +914,7 @@ constexpr Texts kGalician = {
     "Mantén %1",
     "Inclinar",
     "Outros",
+    "Multixogador",
 };
 
 constexpr Texts kTurkish = {
