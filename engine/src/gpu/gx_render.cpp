@@ -22,6 +22,7 @@
 #include <unordered_set>
 #include <vector>
 
+#include "wp/button_prompts.h"
 #include "wp/custom_textures.h"
 #include "wp/game.h"
 #include "wp/gx_state.h"
@@ -1052,7 +1053,7 @@ ID3D11ShaderResourceView* texture_for(uint32_t map) {
         entry.levels == levels && entry.mipmaps == mipmaps) {
         return use(entry);
     }
-    uint64_t hash = texture_hash(request);
+    uint64_t hash = texture_hash(request) ^ button_prompts::salt(width, height, format);
     if (entry.view && entry.hash == hash && entry.width == width && entry.height == height && entry.format == format && entry.levels == levels &&
         entry.mipmaps == mipmaps) {
         entry.verified_epoch = g_texture_epoch;
@@ -1072,6 +1073,29 @@ ID3D11ShaderResourceView* texture_for(uint32_t map) {
         entry.verified_epoch = g_texture_epoch;
         return use(entry);
     };
+    std::vector<uint32_t> prompt;
+    uint32_t prompt_width = 0;
+    uint32_t prompt_height = 0;
+    if (request.supported && copied == g_device.copies.end() &&
+        button_prompts::replace(source, size, width, height, format, prompt, prompt_width, prompt_height)) {
+        D3D11_TEXTURE2D_DESC description{};
+        description.Width = prompt_width;
+        description.Height = prompt_height;
+        description.MipLevels = 1;
+        description.ArraySize = 1;
+        description.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        description.SampleDesc.Count = 1;
+        description.Usage = D3D11_USAGE_IMMUTABLE;
+        description.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+        D3D11_SUBRESOURCE_DATA initial{prompt.data(), prompt_width * 4, 0};
+        if (SUCCEEDED(g_device.device->CreateTexture2D(&description, &initial, &entry.texture)) &&
+            SUCCEEDED(g_device.device->CreateShaderResourceView(entry.texture, nullptr, &entry.view))) {
+            entry.custom = true;
+            return finish();
+        }
+        release(entry.view);
+        release(entry.texture);
+    }
     bool named = request.supported && copied == g_device.copies.end() && (g_pack.dump || g_pack.load);
     custom_textures::TextureName name;
     ID3D11ShaderResourceView* custom = nullptr;

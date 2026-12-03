@@ -1,5 +1,10 @@
 # Decomp progress
 
+## PC keys on instruction screens
+
+- New setting `input.button_prompts` (default off; launcher Settings, F10 menu, `WP_BUTTON_PROMPTS`). The A, B, 1 and 2 icons that the instruction layouts draw (`a_button`, `b_button`, `1_button`, `2_button` in `layout/inst/cont*.arc`, `telop_vibration.arc` and the menu `common.arc`, six textures in all) are recognised by size, format and the XXH64 of their data, and replaced by a keycap drawn at four times their size with the key bound to that button. A mouse button bound to it wins over keys and is drawn as a mouse with the button highlighted. The replacement only changes the GPU texture, so guest memory and the deterministic online mode are not affected. A key binding change rebuilds the icons.
+- Verified: the hashes were computed from the disc textures with the engine's naming; `runtime_tests` cover the key chosen for each button, the short names and the drawing (keycaps saved with `WP_PROMPT_PNG=prefix` and checked by eye). NOT yet seen in a running game: the replay of `session1.wpin` that reaches the rules screens was interrupted. Not done: gamepad buttons, and the button glyphs inside text ("Press A and B together"), which come from the font.
+
 ## State
 
 - Toolchain: CMake 4.4, Ninja, GCC 15.2 (MinGW-w64), Rust/Cargo, Python 3.12, JDK 25, nodtool 1.4.4. No PPC cross-compiler (not needed: this is recompilation, not matching)

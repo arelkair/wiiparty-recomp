@@ -446,6 +446,89 @@ Image render_hint(const std::vector<HintRow>& rows, const std::string& title, in
     return image;
 }
 
+Image render_key_prompt(const KeyPrompt& prompt, int width, int height) {
+    Image image;
+    if (width <= 0 || height <= 0 || (prompt.mouse < 0 && (prompt.label.empty() || !font(true).ok))) {
+        return image;
+    }
+    constexpr uint32_t kOutline = 0x2A2A2E;
+    constexpr uint32_t kLip = 0xA9A9B0;
+    constexpr uint32_t kFace = 0xF6F6F8;
+    constexpr uint32_t kInk = 0x55555C;
+    Canvas canvas{width, height, std::vector<uint32_t>(static_cast<size_t>(width) * height, kOutline)};
+    int unit = std::min(width, height);
+    int radius = unit * 22 / 100;
+    int stroke = std::max(1, unit / 16);
+    int lip = std::max(stroke, height / 9);
+    canvas.fill_round(stroke, stroke, width - stroke, height - stroke, radius - stroke, kLip);
+    int face_left = stroke;
+    int face_top = stroke;
+    int face_right = width - stroke;
+    int face_bottom = height - stroke - lip;
+    canvas.fill_round(face_left, face_top, face_right, face_bottom, radius - stroke, kFace);
+    int face_width = face_right - face_left;
+    int face_height = face_bottom - face_top;
+    if (prompt.mouse >= 0) {
+        int body_width = face_width * 46 / 100;
+        int body_height = face_height * 78 / 100;
+        int left = face_left + (face_width - body_width) / 2;
+        int top = face_top + (face_height - body_height) / 2;
+        int right = left + body_width;
+        int bottom = top + body_height;
+        int round = body_width / 2;
+        auto paint = [&](int clip_left, int clip_top, int clip_right, int clip_bottom, uint32_t color) {
+            for (int y = std::max(top, clip_top); y < std::min(bottom, clip_bottom); y++) {
+                for (int x = std::max(left, clip_left); x < std::min(right, clip_right); x++) {
+                    double cx = x + 0.5;
+                    double cy = y + 0.5;
+                    double ox = cx < left + round ? left + round - cx : cx > right - round ? cx - (right - round) : 0.0;
+                    double oy = cy < top + round ? top + round - cy : cy > bottom - round ? cy - (bottom - round) : 0.0;
+                    double coverage = ox > 0.0 && oy > 0.0 ? std::clamp(round - std::sqrt(ox * ox + oy * oy) + 0.5, 0.0, 1.0) : 1.0;
+                    canvas.blend(x, y, color, static_cast<unsigned>(coverage * 255.0 + 0.5));
+                }
+            }
+        };
+        int split = top + body_height * 42 / 100;
+        int center = left + body_width / 2;
+        int line = std::max(1, body_width / 12);
+        paint(left, top, right, bottom, kInk);
+        if (prompt.mouse == 0) {
+            paint(left, top, center, split, kAccent);
+        } else if (prompt.mouse == 1) {
+            paint(center, top, right, split, kAccent);
+        }
+        canvas.fill(left, split - line / 2, right, split - line / 2 + line, kFace);
+        canvas.fill(center - line / 2, top, center - line / 2 + line, split, kFace);
+        if (prompt.mouse == 2) {
+            int wheel = std::max(2, body_width / 5);
+            canvas.fill_round(center - wheel / 2, top + body_height * 12 / 100, center - wheel / 2 + wheel, top + body_height * 36 / 100, wheel / 2, kAccent);
+        }
+    } else {
+        std::u32string glyphs = decode(prompt.label);
+        int size = face_height * 64 / 100;
+        Face face = make_face(true, size);
+        while (size > 6 && text_width(face, glyphs) > face_width * 84 / 100) {
+            face = make_face(true, --size);
+        }
+        canvas.text(face, kInk, prompt.label, face_left, face_top, face_right, face_bottom, Align::Center, false);
+    }
+    image.width = static_cast<uint32_t>(width);
+    image.height = static_cast<uint32_t>(height);
+    image.pixels.resize(static_cast<size_t>(width) * height);
+    for (int y = 0; y < height; y++) {
+        for (int x = 0; x < width; x++) {
+            double cx = x + 0.5;
+            double cy = y + 0.5;
+            double ox = cx < radius ? radius - cx : cx > width - radius ? cx - (width - radius) : 0.0;
+            double oy = cy < radius ? radius - cy : cy > height - radius ? cy - (height - radius) : 0.0;
+            double coverage = ox > 0.0 && oy > 0.0 ? std::clamp(radius - std::sqrt(ox * ox + oy * oy) + 0.5, 0.0, 1.0) : 1.0;
+            size_t at = static_cast<size_t>(y) * width + x;
+            image.pixels[at] = (canvas.pixels[at] & 0xFFFFFF) | (static_cast<uint32_t>(coverage * 255.0 + 0.5) << 24);
+        }
+    }
+    return image;
+}
+
 Image render_titlebar(int width, int height, const std::string& title, int hover, int pressed, bool maximized, bool focused) {
     Image image;
     if (width <= 0 || height <= 0) {
