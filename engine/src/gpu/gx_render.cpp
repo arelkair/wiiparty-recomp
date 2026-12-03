@@ -887,16 +887,17 @@ int requested_scale() {
 }
 
 IDXGIAdapter1* preferred_adapter() {
-    static const settings::LiveNumber discrete("video.prefer_discrete_gpu", "WP_PREFER_DISCRETE_GPU");
-    if (discrete() == 0) {
+    std::string choice = settings::text("video.gpu", "WP_GPU");
+    if (choice == "system") {
         return nullptr;
     }
+    DXGI_GPU_PREFERENCE preference = choice == "power_saving" ? DXGI_GPU_PREFERENCE_MINIMUM_POWER : DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE;
     IDXGIFactory6* factory = nullptr;
     if (FAILED(CreateDXGIFactory1(__uuidof(IDXGIFactory6), reinterpret_cast<void**>(&factory)))) {
         return nullptr;
     }
     IDXGIAdapter1* adapter = nullptr;
-    for (UINT index = 0; !adapter && SUCCEEDED(factory->EnumAdapterByGpuPreference(index, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE, __uuidof(IDXGIAdapter1),
+    for (UINT index = 0; !adapter && SUCCEEDED(factory->EnumAdapterByGpuPreference(index, preference, __uuidof(IDXGIAdapter1),
                                                                                reinterpret_cast<void**>(&adapter))); ++index) {
         DXGI_ADAPTER_DESC1 description{};
         if (FAILED(adapter->GetDesc1(&description)) || (description.Flags & DXGI_ADAPTER_FLAG_SOFTWARE)) {
