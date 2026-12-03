@@ -102,6 +102,17 @@ Online play needs two different PCs to compute the same game state. The check le
 - Verified on the development PC (2026-11-28): match at 253 of 253 in about 76 seconds; a reference with one altered checkpoint is reported as diverged at that checkpoint with exit code 1; a missing reference gives exit code 3. Two checks started at once interfere through the shared log, so the runner refuses to start a second one within 15 seconds of the last log write.
 - Limit: a match on one PC proves nothing about a different CPU. The point of the check is to collect results from other PCs (testers issue).
 
+## Experimental LAN rooms
+
+1. Install the same version of Wii Party Recomp and the same disc version on each PC, then open the launcher's **Multiplayer** page.
+2. Under **Connection**, the host picks the network address: Wi-Fi or Ethernet on the same local network, or the VPN adapter (labelled Tailscale, Radmin VPN or Hamachi) when everyone uses the same mesh VPN. The port and the input delay (2 to 8 frames, default 4) are set there too; the host's input delay applies to every player. The launcher remembers these choices.
+3. The host selects **Create room** and **Copy invitation**, and shares the invitation privately. It contains the host address, port and a random session credential, and expires when the room closes or starts, or after ten minutes.
+4. Guests paste the invitation and select **Join**. The room turns away a guest whose launcher version differs from the host's. The host selects **Start match** once everyone has joined. Each PC runs its own copy with the canonical English PAL60 profile and uses its own keyboard, mouse or configured controller. The match uses the separate online save and Mii data.
+
+Allow launcher TCP on the host and game UDP on every player's chosen local port if the firewall asks. The default is 41271 for both protocols. Every player must be reachable by every other player on the advertised IPv4 endpoints. If testing two instances on one PC, use 127.0.0.1 and different local ports. The game logs each slot to `logs/lan-player-N.log`. Both logs should contain `all 2 players connected` and `state hash agrees` during a successful two-player smoke test. Start a new room after a disconnect.
+
+The launcher uses TCP to distribute an authenticated roster, then passes it to the existing encrypted UDP lockstep runtime. It binds game traffic to the IPv4 address used by the lobby on that PC. The launcher only starts networking after a player creates or joins a room. There is no central room directory or NAT traversal. The photo minigame readback limitation in deterministic mode still applies.
+
 ## Plan
 
 1. **Determinism harness.** A virtual time mode (`WP_DETERMINISTIC`) and a per-second hash of guest memory in the log. Run the same scripted input twice and compare. Fix each divergence until the hashes match for ten minutes of play. This stage decides the real cost of the rest.

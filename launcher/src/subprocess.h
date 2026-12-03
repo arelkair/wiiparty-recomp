@@ -2,6 +2,7 @@
 
 #include <filesystem>
 #include <string>
+#include <utility>
 #include <vector>
 
 std::filesystem::path path_from(const std::string& utf8);
@@ -36,5 +37,6 @@ private:
 #endif
 };
 
-bool start_detached(const std::string& program, const std::filesystem::path& folder);
+bool start_detached(const std::string& program, const std::filesystem::path& folder,
+                    const std::vector<std::pair<std::string, std::string>>& environment = {});
 std::string capture(const std::string& program, const std::vector<std::string>& arguments);
