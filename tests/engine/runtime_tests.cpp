@@ -1114,7 +1114,7 @@ void test_live_settings() {
 }
 
 void test_controls_hint() {
-    for (wp::ui::Language language : {wp::ui::Language::English, wp::ui::Language::Spanish, wp::ui::Language::Galician}) {
+    for (wp::ui::Language language : {wp::ui::Language::English, wp::ui::Language::Spanish, wp::ui::Language::Galician, wp::ui::Language::Turkish}) {
         wp::ui::set_language(language);
         for (const char* key : {"hint.title", "hint.pointer", "hint.mouse", "hint.dpad", "hint.shake", "hint.swing", "hint.tilt", "hint.mouse_motion", "input.controls_hint"}) {
             CHECK(std::string(key) != wp::ui::label(key));
@@ -1209,7 +1209,7 @@ void test_mii_database() {
         CHECK(wp::mii::import_records(database.bytes()).size() == 2);
         CHECK(wp::mii::import_records(std::vector<uint8_t>(10, 1)).empty());
     }
-    for (wp::ui::Language language : {wp::ui::Language::English, wp::ui::Language::Spanish, wp::ui::Language::Galician}) {
+    for (wp::ui::Language language : {wp::ui::Language::English, wp::ui::Language::Spanish, wp::ui::Language::Galician, wp::ui::Language::Turkish}) {
         for (const char* key : {"mii.title", "mii.intro", "mii.online", "mii.online_detail", "mii.open_online", "mii.import", "mii.import_detail", "mii.choose_file",
                                 "mii.import_done", "mii.import_failed", "mii.import_all", "mii.none", "mii.count", "mii.damaged", "mii.delete"}) {
             CHECK(std::string(key) != wp::ui::label(key, language));
@@ -1269,7 +1269,7 @@ void test_pad_motion() {
     list = wp::padmap::toggled(list, "Xbox 360 Controller#2");
     CHECK(list == "Pad B#1");
     CHECK(wp::padmap::toggled(list, "Pad B#1").empty());
-    for (wp::ui::Language language : {wp::ui::Language::English, wp::ui::Language::Spanish, wp::ui::Language::Galician}) {
+    for (wp::ui::Language language : {wp::ui::Language::English, wp::ui::Language::Spanish, wp::ui::Language::Galician, wp::ui::Language::Turkish}) {
         for (const char* key : {"input.player1_keyboard_only", "pad.use", "pad.view_title", "pad.view_none", "pad.cross", "pad.circle", "pad.square", "pad.triangle", "pad.right_stick_up", "pad.right_stick_down", "pad.right_stick_left", "pad.right_stick_right",
                                 "pad.motion_help"}) {
             CHECK(std::string(key) != wp::ui::label(key, language));
@@ -1286,7 +1286,7 @@ void test_pad_motion() {
 void test_options_menu() {
     wp::settings::load("");
     std::vector<std::string> keys = wp::settings::keys();
-    for (wp::ui::Language language : {wp::ui::Language::English, wp::ui::Language::Spanish}) {
+    for (wp::ui::Language language : {wp::ui::Language::English, wp::ui::Language::Spanish, wp::ui::Language::Turkish}) {
         wp::ui::set_language(language);
         for (const std::string& key : keys) {
             CHECK(key != wp::ui::label(key.c_str()));
@@ -1324,7 +1324,20 @@ void test_options_menu() {
     wp::ui::set_language(wp::ui::Language::Spanish);
     CHECK(wp::options::shown_value("audio.mute", "0") == "No");
     CHECK(std::strcmp(wp::ui::label("audio.mute"), "Silenciar") == 0);
+    CHECK(wp::ui::language_of("tr") == wp::ui::Language::Turkish);
+    wp::ui::set_language("tr");
+    CHECK(wp::options::shown_value("audio.mute", "1") == "Açık");
+    CHECK(wp::options::shown_value("system.interface_language", "tr") == "Türkçe");
+    CHECK(wp::options::step_value("system.interface_language", "gl", 1) == "tr");
+    CHECK(wp::options::step_value("system.interface_language", "tr", 1) == "en");
+    const size_t turkish_label_count = wp::ui::text().label_count;
     wp::ui::set_language(wp::ui::Language::English);
+    CHECK(turkish_label_count == wp::ui::text().label_count);
+    for (size_t i = 0; i < wp::ui::text().label_count; i++) {
+        const char* key = wp::ui::text().labels[i].key;
+        const char* translated = wp::ui::label(key, wp::ui::Language::Turkish);
+        CHECK(translated && *translated && std::strcmp(key, translated) != 0);
+    }
 
     wp::options::Menu menu;
     CHECK(!menu.open());
@@ -1452,8 +1465,9 @@ void test_options_render() {
     menu.select(1);
     const char* prefix = std::getenv("WP_MENU_PNG");
     for (int height : {480, 720, 1080}) {
-        for (wp::ui::Language language : {wp::ui::Language::English, wp::ui::Language::Spanish}) {
-            wp::ui::set_language(language);
+        for (const char* code : {"en", "es", "tr"}) {
+            wp::settings::store("system.interface_language", code);
+            wp::ui::set_language(code);
             wp::options::Image image = wp::options::render(menu, height);
             wp::options::Layout frame = wp::options::layout(height, wp::settings::keys().size());
             CHECK(image.width == static_cast<uint32_t>(frame.width) && image.height == static_cast<uint32_t>(frame.height));
@@ -1472,10 +1486,11 @@ void test_options_render() {
             CHECK(accent > 50);
             CHECK(white > 100);
             if (prefix) {
-                save_menu_png(image, std::string(prefix) + "_" + std::to_string(height) + (language == wp::ui::Language::Spanish ? "_es.png" : "_en.png"));
+                save_menu_png(image, std::string(prefix) + "_" + std::to_string(height) + "_" + code + ".png");
             }
         }
     }
+    wp::settings::store("system.interface_language", "en");
     wp::ui::set_language(wp::ui::Language::English);
 }
 

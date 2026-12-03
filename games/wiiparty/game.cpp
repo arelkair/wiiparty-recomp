@@ -17,10 +17,10 @@ constexpr const char* kSidewaysModules[] = {
 #endif
 
 constexpr PresenceRule kPresenceRules[] = {
-    {"mg", {{"Playing a minigame", "Jugando a un minijuego", "Xogando a un minixogo", "Spielt ein Minispiel", "Joue à un mini-jeu", "Gioca a un minigioco", "Speelt een minigame"}}},
-    {"mr001", {{"Playing Board Game Island", "Jugando a Isla Aventura", "Xogando a Illa Aventura", "Spielt auf der Brettspielinsel", "Joue sur l'île des jeux de plateau", "Gioca sull'isola dei giochi da tavolo", "Speelt op het bordspeleiland"}}},
-    {"inst", {{"Reading the minigame rules", "Leyendo las reglas del minijuego", "Lendo as regras do minixogo", "Liest die Minispiel-Regeln", "Lit les règles du mini-jeu", "Legge le regole del minigioco", "Leest de spelregels"}}},
-    {"menu", {{"In the menus", "En los menús", "Nos menús", "In den Menüs", "Dans les menus", "Nei menu", "In de menu's"}}},
+    {"mg", {{"Playing a minigame", "Jugando a un minijuego", "Xogando a un minixogo", "Spielt ein Minispiel", "Joue à un mini-jeu", "Gioca a un minigioco", "Speelt een minigame", "Mini oyun oynuyor"}}},
+    {"mr001", {{"Playing Board Game Island", "Jugando a Isla Aventura", "Xogando a Illa Aventura", "Spielt auf der Brettspielinsel", "Joue sur l'île des jeux de plateau", "Gioca sull'isola dei giochi da tavolo", "Speelt op het bordspeleiland", "Board Game Island oynuyor"}}},
+    {"inst", {{"Reading the minigame rules", "Leyendo las reglas del minijuego", "Lendo as regras do minixogo", "Liest die Minispiel-Regeln", "Lit les règles du mini-jeu", "Legge le regole del minigioco", "Leest de spelregels", "Mini oyun kurallarını okuyor"}}},
+    {"menu", {{"In the menus", "En los menús", "Nos menús", "In den Menüs", "Dans les menus", "Nei menu", "In de menu's", "Menülerde"}}},
 };
 
 constexpr Description kDescription = {
@@ -36,7 +36,7 @@ constexpr Description kDescription = {
     "inst",
     "mg",
     WP_DISCORD_APP_ID,
-    {{"Starting the game", "Iniciando el juego", "Iniciando o xogo", "Spiel wird gestartet", "Démarrage du jeu", "Avvio del gioco", "Spel wordt gestart"}},
+    {{"Starting the game", "Iniciando el juego", "Iniciando o xogo", "Spiel wird gestartet", "Démarrage du jeu", "Avvio del gioco", "Spel wordt gestart", "Oyunu başlatıyor"}},
     kPresenceRules,
     std::size(kPresenceRules),
 };

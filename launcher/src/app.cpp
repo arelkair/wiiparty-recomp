@@ -271,11 +271,12 @@ std::string backup_date(const std::string& name) {
     static const char* english[] = {"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"};
     static const char* galician[] = {"xaneiro", "febreiro", "marzo", "abril", "maio", "xuño", "xullo", "agosto", "setembro", "outubro", "novembro", "decembro"};
     static const char* spanish[] = {"enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"};
+    static const char* turkish[] = {"Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"};
     char buffer[96];
     if (language_is("es") || language_is("gl")) {
         std::snprintf(buffer, sizeof(buffer), "%d de %s de %d, %02d:%02d", day, language_is("es") ? spanish[month - 1] : galician[month - 1], year, hour, minute);
     } else {
-        std::snprintf(buffer, sizeof(buffer), "%d %s %d, %02d:%02d", day, english[month - 1], year, hour, minute);
+        std::snprintf(buffer, sizeof(buffer), "%d %s %d, %02d:%02d", day, (language_is("tr") ? turkish : english)[month - 1], year, hour, minute);
     }
     return buffer;
 }

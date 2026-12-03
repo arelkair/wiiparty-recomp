@@ -4,7 +4,7 @@
 
 namespace wp::game {
 
-constexpr size_t kPresenceLanguages = 7;
+constexpr size_t kPresenceLanguages = 8;
 
 struct PresenceLabels {
     const char* text[kPresenceLanguages];
