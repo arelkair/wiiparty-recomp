@@ -1,5 +1,10 @@
 # Decomp progress
 
+## Dedicated GPU on hybrid laptops
+
+- On laptops with an integrated and a dedicated GPU the game created its D3D11 device on the default adapter, which is usually the integrated one. It now asks DXGI for the high-performance adapter (`EnumAdapterByGpuPreference`) and falls back to the default adapter and then WARP. The executable also exports `NvOptimusEnablement` and `AmdPowerXpressRequestHighPerformance`, which the NVIDIA and AMD drivers read to power up the dedicated GPU. The log names the chosen adapter. `video.prefer_discrete_gpu = 0` (or `WP_PREFER_DISCRETE_GPU=0`) restores the default adapter.
+- Verified on a laptop with Intel UHD Graphics and an RTX 4060 Laptop GPU: before, the game ran on the Intel GPU; now the log shows `adapter NVIDIA GeForce RTX 4060 Laptop GPU`. Both symbols appear in the export table of `wiiparty.exe`. Not tested on AMD hybrid graphics.
+
 ## State
 
 - Toolchain: CMake 4.4, Ninja, GCC 15.2 (MinGW-w64), Rust/Cargo, Python 3.12, JDK 25, nodtool 1.4.4. No PPC cross-compiler (not needed: this is recompilation, not matching)
