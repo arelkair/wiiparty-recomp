@@ -222,6 +222,9 @@ void handle_event(SDL_Window* window, const SDL_Event& event) {
         return;
     }
     switch (event.type) {
+    case SDL_EVENT_WINDOW_FOCUS_LOST:
+        input::note_focus_lost();
+        return;
     case SDL_EVENT_QUIT:
     case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
         log::write("boot", "exit code 0");

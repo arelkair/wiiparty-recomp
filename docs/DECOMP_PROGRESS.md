@@ -1,5 +1,10 @@
 # Decomp progress
 
+## Keyboard and mouse focus
+
+- Win32 and SDL focus loss clear pending mouse-wheel swings and reset the mouse gesture state. An unavailable cursor position also clears the gesture anchor, so moving the mouse outside the game cannot start a swing when focus returns.
+- Windows runtime tests cover rebuilding the gesture anchor and applying the next tilt. The PowerPC and translator suites also passed, and the SDL event handler compiled in a Linux syntax check.
+
 ## State
 
 - Toolchain: CMake 4.4, Ninja, GCC 15.2 (MinGW-w64), Rust/Cargo, Python 3.12, JDK 25, nodtool 1.4.4. No PPC cross-compiler (not needed: this is recompilation, not matching)

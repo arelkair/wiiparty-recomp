@@ -751,6 +751,8 @@ void test_key_defaults() {
     CHECK(wp::input::mouse_motion(mouse, true, 110, 40, 220) == wp::input::kMotionSwingUp);
     CHECK(wp::input::mouse_motion(mouse, true, 40, 40, 230) == wp::input::kMotionShake);
     CHECK(wp::input::mouse_motion(mouse, false, 40, 40, 240) == 0);
+    CHECK(wp::input::mouse_motion(mouse, true, 500, 300, 250) == 0);
+    CHECK(wp::input::mouse_motion(mouse, true, 500, 310, 260) == wp::input::kMotionTiltDown);
     CHECK(keys.has(Action::A, 0x0D));
     CHECK(!keys.has(Action::B, 0x0D));
     CHECK(keys.bound('Q'));

@@ -31,6 +31,7 @@ constexpr int64_t kNoticePulsePeriod = 500;
 constexpr int64_t kNoticePulseLength = 100;
 std::atomic<int64_t> g_wheel_up{0};
 std::atomic<int64_t> g_wheel_down{0};
+std::atomic<bool> g_reset_mouse_motion{false};
 std::atomic<bool> g_blocked{false};
 std::atomic<bool> g_release_wait[4] = {};
 
@@ -63,7 +64,7 @@ bool sideways_minigame() {
 bool pressed(int key) {
     if (key == keymap::kWheelUp || key == keymap::kWheelDown) {
         int64_t last = (key == keymap::kWheelUp ? g_wheel_up : g_wheel_down).load();
-        return now_ms() - last < kWheelSwing.count();
+        return last != 0 && now_ms() - last < kWheelSwing.count();
     }
     return video::key_down(key);
 }
@@ -154,6 +155,12 @@ const keymap::Bindings& bindings() {
         }
     }
     return *current.load();
+}
+
+void note_focus_lost() {
+    g_wheel_up = 0;
+    g_wheel_down = 0;
+    g_reset_mouse_motion = true;
 }
 
 void note_wheel(int delta) {
@@ -301,7 +308,11 @@ Sample device_sample(uint32_t channel) {
     void* window = video::window_handle();
     static const bool log_input = std::getenv("WP_LOG_INPUT") != nullptr;
     static bool logged_focus = false;
+    static MouseMotionState mouse_state;
     bool focused = video::window_focused();
+    if (channel == 0 && (g_reset_mouse_motion.exchange(false) || !focused)) {
+        mouse_state = MouseMotionState{};
+    }
     if (log_input && channel == 0 && focused != logged_focus) {
         logged_focus = focused;
         std::fprintf(stderr, "input window=%p focused=%d", window, focused ? 1 : 0);
@@ -356,15 +367,15 @@ Sample device_sample(uint32_t channel) {
     static int64_t last_mouse_move = -1000000;
     long cursor_x = 0;
     long cursor_y = 0;
-    if (video::cursor_position(cursor_x, cursor_y)) {
+    bool cursor_valid = video::cursor_position(cursor_x, cursor_y);
+    if (cursor_valid) {
         if (cursor_x != last_x || cursor_y != last_y) {
             last_x = cursor_x;
             last_y = cursor_y;
             last_mouse_move = now;
         }
     }
-    static MouseMotionState mouse_state;
-    result.buttons |= mouse_motion(mouse_state, any_pressed(keys.of(keymap::Action::MouseMotion)), cursor_x, cursor_y, now);
+    result.buttons |= mouse_motion(mouse_state, cursor_valid && any_pressed(keys.of(keymap::Action::MouseMotion)), cursor_x, cursor_y, now);
     bool mouse_recent = now - last_mouse_move < 1000;
     if ((mouse_recent || !pad.pointer_valid) && video::cursor_on_image(result.pointer_x, result.pointer_y)) {
         result.pointer_valid = true;
