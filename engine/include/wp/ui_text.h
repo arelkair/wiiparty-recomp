@@ -5,7 +5,7 @@
 
 namespace wp::ui {
 
-enum class Language { English, Spanish, Galician };
+enum class Language { English, Spanish, Galician, Turkish };
 
 struct Label {
     const char* key;

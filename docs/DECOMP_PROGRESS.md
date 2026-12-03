@@ -5,6 +5,13 @@
 - Win32 and SDL focus loss clear pending mouse-wheel swings and reset the mouse gesture state. An unavailable cursor position also clears the gesture anchor, so moving the mouse outside the game cannot start a swing when focus returns.
 - Windows runtime tests cover rebuilding the gesture anchor and applying the next tilt. The PowerPC and translator suites also passed, and the SDL event handler compiled in a Linux syntax check.
 
+## Turkish interface
+
+- Added Türkçe (`tr`) to the launcher and the F10 menu, including control hints, controller and Mii labels, backup dates, and Discord presence text. Verified all 283 launcher fields and all 64 engine label keys against English, including their placeholders and paths.
+- Built the Windows Release launcher with CMake and Ninja. Launcher CTest found no registered tests. Built `runtime_tests` from the root Release configuration and ran it both directly and through CTest (1/1 passed). The suite covers language selection, option values, and all Turkish engine labels.
+- Checked all nine launcher pages with `interface_language=tr` at the default height and with `--screenshot-height 4400`. Inspected the Turkish F10 images rendered by `runtime_tests` with `WP_MENU_PNG` at the 480, 720, and 1080 test sizes. The captured Turkish text fit and displayed its glyphs. Both embedded Inter weights contain all 12 Turkish letters, which the ImGui SDL renderer loads on demand.
+- The launcher captures cover a checkout without an installed game. Play and update views, dialogs, populated saves and media, controller hardware, and non-Windows UI were outside the visual check. Missing generated game code prevented a full game build and live F10 check. The game description passed a C++ syntax check. Live Discord presence and backup date formatting were not exercised.
+
 ## State
 
 - Toolchain: CMake 4.4, Ninja, GCC 15.2 (MinGW-w64), Rust/Cargo, Python 3.12, JDK 25, nodtool 1.4.4. No PPC cross-compiler (not needed: this is recompilation, not matching)

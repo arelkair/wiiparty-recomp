@@ -208,6 +208,73 @@ constexpr Label kGalicianLabels[] = {
     {"mii.import_failed", "Ese ficheiro non ten datos dun Mii de Wii. Os Miis de 3DS, Wii U, Switch ou Mii Studio son doutro formato que o launcher aínda non sabe converter; usa un ficheiro de Mii de Wii ou unha base de datos de Miis de Wii (RFL_DB.dat)."},
 };
 
+constexpr Label kTurkishLabels[] = {
+    {"video.scale", "Dahili çözünürlük"},
+    {"video.fullscreen", "Tam ekran"},
+    {"video.copy_filter", "Titreme önleme filtresi"},
+    {"video.custom_textures", "Özel dokular"},
+    {"video.dump_textures", "Dokuları dışa aktar"},
+    {"video.copy_wait", "EFB kopyalarını bekle"},
+    {"input.gamepads", "Oyun kumandaları"},
+    {"input.auto_grip", "Otomatik tutuş"},
+    {"input.joycon_pairs", "Joy-Con çiftlerini birleştir"},
+    {"input.real_wiimotes", "Gerçek Wii Remote'lar"},
+    {"input.real_wiimote_mouse", "Wii Remote 1'i fareyle yönlendir"},
+    {"input.wake_on_mouse", "Fareyle yeniden bağlan"},
+    {"input.hide_cursor", "Fare imlecini gizle"},
+    {"input.controls_hint", "Kurallar ekranında kontrolleri göster"},
+    {"system.interface_language", "Arayüz dili"},
+    {"system.language", "Konsol dili"},
+    {"system.pal60", "60 Hz (PAL60)"},
+    {"system.skip_notices", "Bileklik uyarısını atla"},
+    {"system.discord_presence", "Discord Rich Presence"},
+    {"system.options_menu", "Seçenekler menüsü (F10)"},
+    {"audio.mute", "Sesi kapat"},
+    {"audio.wiimote_speaker", "Wii Remote hoparlörü"},
+    {"saves.backups", "Kayıt yedeği sayısı"},
+    {"hint.title", "PC'de kontroller"},
+    {"hint.pointer", "İşaretçi"},
+    {"hint.mouse", "Fare"},
+    {"hint.dpad", "Yön tuşları"},
+    {"hint.shake", "Salla"},
+    {"hint.swing", "Savur"},
+    {"hint.tilt", "Eğ"},
+    {"hint.mouse_motion", "Fare hareketi"},
+    {"mii.title", "Mii'ler"},
+    {"mii.delete", "Sil"},
+    {"mii.count", "%1 / 100 Mii"},
+    {"mii.damaged", "Mii veritabanı hasarlı ya da bir Wii veritabanı değil, bu yüzden düzenlenmiyor. Yeni bir tane oluşturulursa eski dosyanın bir kopyası saklanır."},
+    {"mii.create_database", "Yeni veritabanı oluştur"},
+    {"mii.save_failed", "Mii veritabanı kaydedilemedi."},
+    {"mii.import_done", "%1 Mii içe aktarıldı."},
+    {"mii.import_filter", "Wii Mii dosyaları"},
+    {"mii.intro", "Önce oyunu kapatın. Mii'lerinizi çevrimiçi düzenleyicide oluşturun, Wii biçiminde indirip buraya yükleyin. Oyun yeniden açıldığında Wii konsolu listesinde görünürler."},
+    {"mii.online", "Çevrimiçi Mii düzenleyici"},
+    {"mii.online_detail", "mii.nxw.pw adresini tarayıcınızda açar. Düzenleyici için hesap ve internet bağlantısı gerekir. Başlatıcı düzenleyiciye bağlanmaz."},
+    {"mii.open_online", "Düzenleyiciyi aç"},
+    {"mii.import", "Mii yükle"},
+    {"mii.choose_file", "Dosya seç"},
+    {"mii.none", "Konsol veritabanında henüz Mii yok. Oyunun Wii konsolu listesinde görmek için bir Mii dosyası yükleyin."},
+    {"input.player1_keyboard_only", "1. oyuncu: yalnızca klavye/fare"},
+    {"pad.use", "Bu kumandayı kullan"},
+    {"pad.player", "Oyuncu"},
+    {"pad.player_auto", "Otomatik"},
+    {"pad.view_title", "Kumanda görünümü"},
+    {"pad.view_none", "Düğmeleri ve analog çubukları görmek için bir kumanda bağlayın."},
+    {"pad.cross", "Çarpı"},
+    {"pad.circle", "Daire"},
+    {"pad.square", "Kare"},
+    {"pad.triangle", "Üçgen"},
+    {"pad.right_stick_up", "Sağ analog çubuk yukarı"},
+    {"pad.right_stick_down", "Sağ analog çubuk aşağı"},
+    {"pad.right_stick_left", "Sağ analog çubuk sola"},
+    {"pad.right_stick_right", "Sağ analog çubuk sağa"},
+    {"pad.motion_help", "Jiroskop kullanmadan sallamak için sol tetiğe basın. Eğmek için sol omuz düğmesini basılı tutup sağ analog çubuğu hareket ettirin. Savurmak için yukarı veya aşağı yön tuşuna basın. Aşağıdan her harekete ayrı bir düğme de atayabilirsiniz."},
+    {"mii.import_all", "Tüm dosyalar"},
+    {"mii.import_detail", "Dosya seçin veya buraya sürükleyin. Tek Wii Mii dosyası (.mii, .miigx, .mae, .rcd, .rsd veya başka bir uzantıyla, 74 ya da 76 bayt), birden çok Mii içeren dosya veya Wii Mii veritabanı (RFL_DB.dat) yükleyebilirsiniz. Biçim dosyanın içeriğinden belirlenir. Sınır 100 Mii."},
+    {"mii.import_failed", "Bu dosyada Wii Mii verisi yok. 3DS, Wii U, Switch veya Mii Studio Mii'leri, bu başlatıcının henüz dönüştüremediği farklı bir biçimdedir; bir Wii Mii dosyası ya da Wii Mii veritabanı (RFL_DB.dat) kullanın."},
+};
+
 constexpr Text kEnglish{"FPS",
                         "DSP",
                         "NATIVE",
@@ -253,6 +320,21 @@ constexpr Text kGalician{"FPS",
                          kGalicianLabels,
                          sizeof(kGalicianLabels) / sizeof(kGalicianLabels[0])};
 
+constexpr Text kTurkish{"FPS",
+                        "DSP",
+                        "ORİJİNAL",
+                        "INTERP",
+                        "KAPALI",
+                        "Seçenekler",
+                        "Yukarı/Aşağı: seç     Sol/Sağ/Enter veya tıkla: değiştir     Esc veya sağ tık: kapat",
+                        "yeniden başlatınca geçerli",
+                        "Açık",
+                        "Kapalı",
+                        "Orijinal",
+                        "Sistem",
+                        kTurkishLabels,
+                        sizeof(kTurkishLabels) / sizeof(kTurkishLabels[0])};
+
 std::atomic<const Text*> g_text{&kEnglish};
 
 const char* label_in(const Text& current, const char* key) {
@@ -270,6 +352,8 @@ const Text& text_for(Language language) {
         return kSpanish;
     case Language::Galician:
         return kGalician;
+    case Language::Turkish:
+        return kTurkish;
     default:
         return kEnglish;
     }
@@ -282,7 +366,7 @@ void set_language(Language language) {
 }
 
 Language language_of(const std::string& code) {
-    return code == "es" ? Language::Spanish : code == "gl" ? Language::Galician : Language::English;
+    return code == "es" ? Language::Spanish : code == "gl" ? Language::Galician : code == "tr" ? Language::Turkish : Language::English;
 }
 
 void set_language(const std::string& code) {
