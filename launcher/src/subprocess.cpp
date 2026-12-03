@@ -1,8 +1,11 @@
 #include "subprocess.h"
 
 #include <cstdlib>
+#include <map>
+#include <string_view>
 
 #ifdef _WIN32
+#include <memory>
 #include <windows.h>
 #else
 #include <cerrno>
@@ -16,6 +19,16 @@ extern char** environ;
 #endif
 
 namespace {
+
+bool valid_environment(const std::vector<std::pair<std::string, std::string>>& environment) {
+    for (const auto& [name, value] : environment) {
+        if (name.empty() || name.find('=') != std::string::npos || name.find('\0') != std::string::npos ||
+            value.find('\0') != std::string::npos) {
+            return false;
+        }
+    }
+    return true;
+}
 
 #ifdef _WIN32
 constexpr char kListSeparator = ';';
@@ -72,6 +85,36 @@ std::wstring command_line(const std::string& program, const std::vector<std::str
         quote(line, widen(argument));
     }
     return line;
+}
+
+bool make_environment_block(const std::vector<std::pair<std::string, std::string>>& environment, std::wstring& block) {
+    std::unique_ptr<wchar_t, decltype(&FreeEnvironmentStringsW)> inherited(GetEnvironmentStringsW(), FreeEnvironmentStringsW);
+    if (!inherited) {
+        return false;
+    }
+    const auto compare = [](const std::wstring& left, const std::wstring& right) {
+        return CompareStringOrdinal(left.c_str(), -1, right.c_str(), -1, TRUE) == CSTR_LESS_THAN;
+    };
+    std::map<std::wstring, std::wstring, decltype(compare)> entries(compare);
+    for (const wchar_t* cursor = inherited.get(); *cursor;) {
+        const std::wstring_view entry(cursor);
+        const size_t equals = entry.find(L'=', 1);
+        if (equals != std::wstring_view::npos) {
+            entries.emplace(entry.substr(0, equals), entry.substr(equals + 1));
+        }
+        cursor += entry.size() + 1;
+    }
+    for (const auto& [name, value] : environment) {
+        entries[widen(name)] = widen(value);
+    }
+    for (const auto& [name, value] : entries) {
+        block += name;
+        block += L'=';
+        block += value;
+        block += L'\0';
+    }
+    block += L'\0';
+    return true;
 }
 
 std::string system_message(DWORD code) {
@@ -262,13 +305,20 @@ void Process::kill() {
     }
 }
 
-bool start_detached(const std::string& program, const std::filesystem::path& folder) {
+bool start_detached(const std::string& program, const std::filesystem::path& folder,
+                    const std::vector<std::pair<std::string, std::string>>& environment) {
     std::wstring line = command_line(program, {});
     std::wstring directory = folder.wstring();
+    std::wstring environment_block;
+    if (!environment.empty() && (!valid_environment(environment) || !make_environment_block(environment, environment_block))) {
+        return false;
+    }
     STARTUPINFOW startup{};
     startup.cb = sizeof(startup);
     PROCESS_INFORMATION info{};
-    if (!CreateProcessW(widen(program).c_str(), line.data(), nullptr, nullptr, FALSE, 0, nullptr, directory.c_str(), &startup, &info)) {
+    DWORD flags = environment_block.empty() ? 0 : CREATE_UNICODE_ENVIRONMENT;
+    void* child_environment = environment_block.empty() ? nullptr : environment_block.data();
+    if (!CreateProcessW(widen(program).c_str(), line.data(), nullptr, nullptr, FALSE, flags, child_environment, directory.c_str(), &startup, &info)) {
         return false;
     }
     CloseHandle(info.hThread);
@@ -355,7 +405,33 @@ void Process::kill() {
     }
 }
 
-bool start_detached(const std::string& program, const std::filesystem::path& folder) {
+bool start_detached(const std::string& program, const std::filesystem::path& folder,
+                    const std::vector<std::pair<std::string, std::string>>& environment) {
+    if (!valid_environment(environment)) {
+        return false;
+    }
+    std::vector<std::string> entries;
+    std::vector<char*> environment_pointers;
+    if (!environment.empty()) {
+        std::map<std::string, std::string, std::less<>> overrides;
+        for (const auto& [name, value] : environment) {
+            overrides[name] = value;
+        }
+        for (char** cursor = environ; cursor && *cursor; ++cursor) {
+            const std::string_view entry(*cursor);
+            if (overrides.find(entry.substr(0, entry.find('='))) == overrides.end()) {
+                entries.emplace_back(entry);
+            }
+        }
+        for (const auto& [name, value] : overrides) {
+            entries.push_back(name + '=' + value);
+        }
+        for (std::string& entry : entries) {
+            environment_pointers.push_back(entry.data());
+        }
+        environment_pointers.push_back(nullptr);
+    }
+    char** child_environment = environment.empty() ? environ : environment_pointers.data();
     pid_t pid = fork();
     if (pid < 0) {
         return false;
@@ -366,7 +442,7 @@ bool start_detached(const std::string& program, const std::filesystem::path& fol
             _exit(127);
         }
         char* argv[] = {const_cast<char*>(program.c_str()), nullptr};
-        execve(program.c_str(), argv, environ);
+        execve(program.c_str(), argv, child_environment);
         _exit(127);
     }
     return true;
