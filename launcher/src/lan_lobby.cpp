@@ -6,6 +6,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <list>
 #include <string_view>
 #include <utility>
 
@@ -45,6 +46,7 @@ constexpr Descriptor kInvalidSocket = -1;
 #endif
 
 constexpr size_t kMaxPlayers = 4;
+constexpr size_t kMaxPendingPeers = 16;
 constexpr auto kIoTimeout = 3s;
 constexpr auto kRoomTimeout = 10min;
 constexpr uint8_t kProtocol[] = {'W', 'P', 'L', 3};
@@ -171,25 +173,34 @@ bool await(const Socket& socket, bool write, Clock::time_point deadline, const s
     return false;
 }
 
+enum class Transfer { Waiting, Complete, Failed };
+
+Transfer transfer_once(const Socket& socket, uint8_t* data, size_t count, size_t& offset, bool write) {
+    char* bytes = reinterpret_cast<char*>(data + offset);
+    const int remaining = static_cast<int>(count - offset);
+#ifdef MSG_NOSIGNAL
+    constexpr int send_flags = MSG_NOSIGNAL;
+#else
+    constexpr int send_flags = 0;
+#endif
+    auto transferred = write ? send(socket.fd, bytes, remaining, send_flags) : recv(socket.fd, bytes, remaining, 0);
+    if (transferred > 0) {
+        offset += static_cast<size_t>(transferred);
+        return offset == count ? Transfer::Complete : Transfer::Waiting;
+    }
+    return transferred < 0 && pending() ? Transfer::Waiting : Transfer::Failed;
+}
+
 bool transfer(const Socket& socket, uint8_t* data, size_t count, bool write, const std::atomic<bool>& cancelled,
               Clock::duration timeout) {
     const auto deadline = Clock::now() + timeout;
-    while (count != 0 && await(socket, write, deadline, cancelled)) {
-        char* bytes = reinterpret_cast<char*>(data);
-#ifdef MSG_NOSIGNAL
-        constexpr int send_flags = MSG_NOSIGNAL;
-#else
-        constexpr int send_flags = 0;
-#endif
-        auto transferred = write ? send(socket.fd, bytes, static_cast<int>(count), send_flags) : recv(socket.fd, bytes, static_cast<int>(count), 0);
-        if (transferred > 0) {
-            data += transferred;
-            count -= static_cast<size_t>(transferred);
-        } else if (transferred == 0 || !pending()) {
+    size_t offset = 0;
+    while (offset < count && await(socket, write, deadline, cancelled)) {
+        if (transfer_once(socket, data, count, offset, write) == Transfer::Failed) {
             return false;
         }
     }
-    return count == 0;
+    return offset == count;
 }
 
 bool valid_ip(const in_addr& address) {
@@ -312,38 +323,99 @@ void derive_channel(const Key& room, const uint8_t* challenge, const uint8_t* cl
     channel.ready = true;
 }
 
-bool handshake(const Socket& socket, const Key& room, bool host, crypto::Channel& channel, const std::atomic<bool>& cancelled) {
+bool join_handshake(const Socket& socket, const Key& room, crypto::Channel& channel, const std::atomic<bool>& cancelled) {
     std::array<uint8_t, sizeof kProtocol + kNonceSize> challenge{};
     std::array<uint8_t, kNonceSize> client_nonce{};
-    if (host) {
-        std::copy_n(kProtocol, sizeof kProtocol, challenge.data());
-        if (!crypto::random_bytes(challenge.data() + sizeof kProtocol, kNonceSize)) {
-            return false;
-        }
-    } else if (!crypto::random_bytes(client_nonce.data(), client_nonce.size())) {
-        return false;
-    }
-    if (!transfer(socket, challenge.data(), challenge.size(), host, cancelled, kIoTimeout) ||
+    if (!crypto::random_bytes(client_nonce.data(), client_nonce.size()) ||
+        !transfer(socket, challenge.data(), challenge.size(), false, cancelled, kIoTimeout) ||
         !std::equal(std::begin(kProtocol), std::end(kProtocol), challenge.begin()) ||
-        !transfer(socket, client_nonce.data(), client_nonce.size(), !host, cancelled, kIoTimeout)) {
+        !transfer(socket, client_nonce.data(), client_nonce.size(), true, cancelled, kIoTimeout)) {
         return false;
     }
-    derive_channel(room, challenge.data(), client_nonce.data(), host, channel);
+    derive_channel(room, challenge.data(), client_nonce.data(), false, channel);
     return true;
 }
 
-bool send_message(Peer& peer, const Payload& payload, const std::atomic<bool>& cancelled) {
-    std::array<uint8_t, kPacketSize> packet{};
+using Packet = std::array<uint8_t, kPacketSize>;
+
+Packet seal_message(Peer& peer, const Payload& payload) {
+    Packet packet{};
     crypto::seal(peer.channel, kProtocol, sizeof kProtocol, payload.data(), payload.size(), packet.data());
+    return packet;
+}
+
+bool open_message(Peer& peer, const Packet& packet, Payload& payload) {
+    size_t length = 0;
+    return crypto::open(peer.channel, static_cast<uint8_t>(peer.channel.send_id ^ 1), kProtocol, sizeof kProtocol,
+                        packet.data(), packet.size(), payload.data(), length) &&
+           length == payload.size();
+}
+
+struct PendingPeer {
+    enum class Phase { Challenge, Nonce, Request, Rejection };
+
+    explicit PendingPeer(Peer peer) : peer(std::move(peer)) {
+        std::copy_n(kProtocol, sizeof kProtocol, challenge.data());
+    }
+
+    bool advance(const Key& room, Payload& request) {
+        if (Clock::now() >= deadline) {
+            return false;
+        }
+        switch (phase) {
+        case Phase::Challenge: {
+            Transfer result = transfer_once(peer.socket, challenge.data(), challenge.size(), offset, true);
+            if (result == Transfer::Complete) {
+                phase = Phase::Nonce;
+                offset = 0;
+            }
+            return result != Transfer::Failed;
+        }
+        case Phase::Nonce: {
+            Transfer result = transfer_once(peer.socket, nonce.data(), nonce.size(), offset, false);
+            if (result == Transfer::Complete) {
+                derive_channel(room, challenge.data(), nonce.data(), true, peer.channel);
+                phase = Phase::Request;
+                offset = 0;
+            }
+            return result != Transfer::Failed;
+        }
+        case Phase::Request: {
+            Transfer result = transfer_once(peer.socket, packet.data(), packet.size(), offset, false);
+            if (result == Transfer::Complete) {
+                return open_message(peer, packet, request) && request[0] == Join;
+            }
+            return result != Transfer::Failed;
+        }
+        case Phase::Rejection:
+            return transfer_once(peer.socket, packet.data(), packet.size(), offset, true) == Transfer::Waiting;
+        }
+        return false;
+    }
+
+    void reject(Message reason) {
+        packet = seal_message(peer, Payload{reason});
+        phase = Phase::Rejection;
+        offset = 0;
+    }
+
+    Peer peer;
+    std::array<uint8_t, sizeof kProtocol + kNonceSize> challenge{};
+    std::array<uint8_t, kNonceSize> nonce{};
+    Packet packet{};
+    const Clock::time_point deadline = Clock::now() + kIoTimeout;
+    Phase phase = Phase::Challenge;
+    size_t offset = 0;
+};
+
+bool send_message(Peer& peer, const Payload& payload, const std::atomic<bool>& cancelled) {
+    Packet packet = seal_message(peer, payload);
     return transfer(peer.socket, packet.data(), packet.size(), true, cancelled, kIoTimeout);
 }
 
 bool receive_message(Peer& peer, Payload& payload, const std::atomic<bool>& cancelled, Clock::duration timeout = kIoTimeout) {
-    std::array<uint8_t, kPacketSize> packet{};
-    size_t length = 0;
-    return transfer(peer.socket, packet.data(), packet.size(), false, cancelled, timeout) &&
-           crypto::open(peer.channel, static_cast<uint8_t>(peer.channel.send_id ^ 1), kProtocol, sizeof kProtocol, packet.data(), packet.size(), payload.data(), length) &&
-           length == payload.size();
+    Packet packet{};
+    return transfer(peer.socket, packet.data(), packet.size(), false, cancelled, timeout) && open_message(peer, packet, payload);
 }
 
 void write_port(uint16_t port, uint8_t* bytes) {
@@ -615,6 +687,7 @@ void Lobby::host_worker(std::string ip, uint16_t port, uint64_t build, MatchSett
     }
     std::string invite = std::string(kInvitePrefix) + address_text(local) + '-' + hex(room_key);
     std::vector<Peer> peers;
+    std::list<PendingPeer> pending_peers;
     auto room = roster(local, peers);
     publish(Snapshot{Status::Waiting, invite, player_names(room), {}, {}});
     const auto expires = Clock::now() + kRoomTimeout;
@@ -623,6 +696,8 @@ void Lobby::host_worker(std::string ip, uint16_t port, uint64_t build, MatchSett
         peers.erase(std::remove_if(peers.begin(), peers.end(), [](Peer& peer) { return poll(peer.socket, false, 0ms) != 0; }), peers.end());
         bool changed = peers.size() != previous;
         if (start_requested_.exchange(false) && !peers.empty()) {
+            listener.close();
+            pending_peers.clear();
             room = roster(local, peers);
             publish(Snapshot{Status::Starting, {}, player_names(room), {}, {}});
             if (finish_match(peers, room, match, cancelled_)) {
@@ -643,22 +718,44 @@ void Lobby::host_worker(std::string ip, uint16_t port, uint64_t build, MatchSett
             Peer peer;
             SocketLength size = sizeof peer.endpoint.address;
             peer.socket = Socket(accept(listener.fd, reinterpret_cast<sockaddr*>(&peer.endpoint.address), &size));
-            Payload request{};
-            if (peer.socket && nonblocking(peer.socket) && handshake(peer.socket, room_key, true, peer.channel, cancelled_) &&
-                receive_message(peer, request, cancelled_) && request[0] == Join && read_port(request.data() + 1) != 0) {
-                peer.endpoint.address.sin_port = htons(read_port(request.data() + 1));
-                room = roster(local, peers);
-                if (read_build(request.data() + 3) != build) {
-                    send_message(peer, Payload{Mismatch}, cancelled_);
-                } else if (peers.size() >= kMaxPlayers - 1) {
-                    send_message(peer, Payload{Full}, cancelled_);
-                } else if (std::any_of(room.begin(), room.end(), [&](const Endpoint& entry) { return same_endpoint(entry, peer.endpoint); })) {
-                    send_message(peer, Payload{Duplicate}, cancelled_);
-                } else {
-                    peers.push_back(std::move(peer));
-                    changed = true;
+            if (peer.socket && pending_peers.size() < kMaxPendingPeers && nonblocking(peer.socket)) {
+                auto& joining = pending_peers.emplace_back(std::move(peer));
+                if (!crypto::random_bytes(joining.challenge.data() + sizeof kProtocol, kNonceSize)) {
+                    pending_peers.pop_back();
                 }
             }
+        }
+        for (auto it = pending_peers.begin(); it != pending_peers.end();) {
+            Payload request{};
+            if (!it->advance(room_key, request)) {
+                it = pending_peers.erase(it);
+                continue;
+            }
+            if (request[0] != Join) {
+                ++it;
+                continue;
+            }
+            const uint16_t game_port = read_port(request.data() + 1);
+            if (game_port == 0) {
+                it = pending_peers.erase(it);
+                continue;
+            }
+            Peer& peer = it->peer;
+            peer.endpoint.address.sin_port = htons(game_port);
+            if (read_build(request.data() + 3) != build) {
+                it->reject(Mismatch);
+            } else if (peers.size() >= kMaxPlayers - 1) {
+                it->reject(Full);
+            } else if (same_endpoint(local, peer.endpoint) ||
+                       std::any_of(peers.begin(), peers.end(), [&](const Peer& entry) { return same_endpoint(entry.endpoint, peer.endpoint); })) {
+                it->reject(Duplicate);
+            } else {
+                peers.push_back(std::move(peer));
+                it = pending_peers.erase(it);
+                changed = true;
+                continue;
+            }
+            ++it;
         }
         if (changed && !cancelled_) {
             bool removed;
@@ -697,7 +794,7 @@ void Lobby::join_worker(std::string invite, uint16_t local_udp_port, uint64_t bu
     Peer peer;
     peer.socket = connect_to(host, cancelled_);
     Endpoint local;
-    if (!peer.socket || !read_address(peer.socket, local) || !handshake(peer.socket, room_key, false, peer.channel, cancelled_)) {
+    if (!peer.socket || !read_address(peer.socket, local) || !join_handshake(peer.socket, room_key, peer.channel, cancelled_)) {
         crypto::wipe(room_key.data(), room_key.size());
         publish(error(Error::Unreachable));
         return;

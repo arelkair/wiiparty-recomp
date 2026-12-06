@@ -6,6 +6,15 @@
 #include <iostream>
 #include <thread>
 
+#ifdef _WIN32
+#include <winsock2.h>
+#else
+#include <arpa/inet.h>
+#include <sys/select.h>
+#include <sys/socket.h>
+#include <unistd.h>
+#endif
+
 namespace {
 
 using namespace std::chrono_literals;
@@ -22,8 +31,8 @@ void check(bool condition, const char* message) {
     }
 }
 
-Snapshot wait_for(const Lobby& lobby, Status status, size_t count = 0) {
-    const auto deadline = std::chrono::steady_clock::now() + 6s;
+Snapshot wait_for(const Lobby& lobby, Status status, size_t count = 0, std::chrono::milliseconds timeout = 6s) {
+    const auto deadline = std::chrono::steady_clock::now() + timeout;
     while (std::chrono::steady_clock::now() < deadline) {
         Snapshot snapshot = lobby.snapshot();
         if ((snapshot.status == status && (count == 0 || snapshot.players.size() == count)) || snapshot.status == Status::Error) {
@@ -33,6 +42,74 @@ Snapshot wait_for(const Lobby& lobby, Status status, size_t count = 0) {
     }
     return lobby.snapshot();
 }
+
+class SilentClient {
+public:
+    explicit SilentClient(uint16_t port) {
+#ifdef _WIN32
+        WSADATA info{};
+        check(WSAStartup(MAKEWORD(2, 2), &info) == 0, "initialize silent client networking");
+#endif
+        socket_ = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+#ifdef _WIN32
+        check(socket_ != INVALID_SOCKET, "create silent client socket");
+#else
+        check(socket_ >= 0, "create silent client socket");
+#endif
+        sockaddr_in remote{};
+        remote.sin_family = AF_INET;
+        remote.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        remote.sin_port = htons(port);
+        check(connect(socket_, reinterpret_cast<const sockaddr*>(&remote), sizeof remote) == 0, "connect silent client");
+        char byte = 0;
+        check(readable(2s) && recv(socket_, &byte, 1, 0) == 1,
+              "receive the host's challenge without answering");
+    }
+
+    ~SilentClient() {
+#ifdef _WIN32
+        closesocket(socket_);
+        WSACleanup();
+#else
+        close(socket_);
+#endif
+    }
+
+    bool wait_for_close() const {
+        const auto deadline = std::chrono::steady_clock::now() + 4s;
+        while (std::chrono::steady_clock::now() < deadline) {
+            if (!readable(100ms)) {
+                continue;
+            }
+            char data[64];
+            auto received = recv(socket_, data, sizeof data, 0);
+            if (received <= 0) {
+                return received == 0;
+            }
+        }
+        return false;
+    }
+
+private:
+    bool readable(std::chrono::milliseconds wait) const {
+        fd_set read;
+        FD_ZERO(&read);
+        FD_SET(socket_, &read);
+        timeval timeout{static_cast<long>(wait.count() / 1000), static_cast<long>(wait.count() % 1000 * 1000)};
+#ifdef _WIN32
+        const int capacity = 0;
+#else
+        const int capacity = socket_ + 1;
+#endif
+        return select(capacity, &read, nullptr, nullptr, &timeout) == 1;
+    }
+
+#ifdef _WIN32
+    SOCKET socket_;
+#else
+    int socket_;
+#endif
+};
 
 }
 
@@ -67,8 +144,10 @@ int main() {
     Snapshot duplicate = wait_for(first, Status::Error);
     check(duplicate.status == Status::Error && duplicate.error == lan_lobby::Error::DuplicatePort, "reject duplicate endpoint");
 
+    SilentClient silent(static_cast<uint16_t>(host_port));
     first.join(open_room.invite, first_guest_port, kBuild);
-    check(wait_for(first, Status::Waiting, 2).players.size() == 2, "join first client");
+    Snapshot first_join = wait_for(first, Status::Waiting, 2, 2s);
+    check(first_join.status == Status::Waiting && first_join.players.size() == 2, "join while another client stalls its handshake");
     second.join(open_room.invite, first_guest_port + 1, kBuild);
     check(wait_for(first, Status::Waiting, 3).players.size() == 3 && wait_for(second, Status::Waiting, 3).players.size() == 3, "distribute roster");
     second.cancel();
@@ -81,8 +160,10 @@ int main() {
     Snapshot full = wait_for(extra, Status::Error);
     check(full.status == Status::Error && full.error == lan_lobby::Error::Full, "reject fifth player");
 
+    check(silent.wait_for_close() && host.snapshot().status == Status::Waiting, "expire a silent handshake while the room stays open");
+    SilentClient silent_during_start(static_cast<uint16_t>(host_port));
     host.start_match();
-    Snapshot starting_host = wait_for(host, Status::Ready);
+    Snapshot starting_host = wait_for(host, Status::Ready, 0, 2s);
     check(starting_host.status == Status::Ready && starting_host.launch.slot == 0 && starting_host.launch.match.input_delay == match.input_delay &&
               lan_lobby::kMatchLanguages[starting_host.launch.match.language] == "fr" && !starting_host.launch.match.pal60 &&
               starting_host.launch.local_ipv4 == "127.0.0.1" &&
