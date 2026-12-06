@@ -7,6 +7,7 @@
 
 #include "../gpu/gx_render_common.h"
 #include "wp/custom_textures.h"
+#include "wp/gamepad.h"
 #include "wp/input.h"
 #include "wp/log.h"
 #include "wp/settings.h"
@@ -80,7 +81,7 @@ constexpr int kMouseMiddle = 0x04;
 
 bool enabled() {
     static const settings::LiveFlag value("input.button_prompts", "WP_BUTTON_PROMPTS");
-    return value();
+    return value() && !gamepad::connected(0);
 }
 
 std::atomic<uint32_t> g_logged{0};
