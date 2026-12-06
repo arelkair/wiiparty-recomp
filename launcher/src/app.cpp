@@ -619,8 +619,12 @@ int App::exit_code() const {
     return exit_code_;
 }
 
+bool App::page_available(Page page) const {
+    return page != Page::Multiplayer || wp::settings::flag("online.enabled", nullptr);
+}
+
 void App::set_page(Page page) {
-    if (page == page_) {
+    if (page == page_ || !page_available(page)) {
         return;
     }
     stop_capture();
@@ -770,6 +774,9 @@ void App::update_presence() {
 }
 
 void App::frame() {
+    if (!page_available(page_)) {
+        set_page(Page::Game);
+    }
     update_presence();
     {
         std::lock_guard<std::mutex> lock(picked_mutex_);
@@ -833,7 +840,12 @@ void App::frame() {
     restore_modal();
     delete_modal();
     repair_modal();
-    lan_update();
+    if (page_available(Page::Multiplayer)) {
+        lan_update();
+    } else if (lan_active()) {
+        lan_lobby_.cancel();
+        lan_copied_ = false;
+    }
     ImGui::End();
 }
 
@@ -918,14 +930,22 @@ void App::sidebar(float height) {
     const char* names[] = {t.game, t.page_multiplayer, t.settings, t.saves, t.controls, t.page_textures, wp::ui::label("mii.title"), t.page_captures, t.page_system, t.licenses};
     float top = px(100);
     float step = px(36) + px(2);
-    float target = static_cast<float>(page_);
+    int selected_row = static_cast<int>(page_);
+    if (!page_available(Page::Multiplayer) && page_ > Page::Multiplayer) {
+        --selected_row;
+    }
+    float target = static_cast<float>(selected_row);
     float lead = ui::animate(ImHashStr("nav-lead"), target, 28.0f);
     float trail = ui::animate(ImHashStr("nav-trail"), target, 13.0f);
     ImVec2 pill = origin + ImVec2(px(20), top + std::min(lead, trail) * step);
     ImVec2 pill_end = origin + ImVec2(px(20) + px(inner), top + std::max(lead, trail) * step + px(36));
     ImGui::GetWindowDrawList()->AddRectFilled(pill, pill_end, p.control_hover, px(10));
+    int row = 0;
     for (int i = 0; i < static_cast<int>(Page::Count); i++) {
-        ImGui::SetCursorScreenPos(origin + ImVec2(px(20), top + step * static_cast<float>(i)));
+        if (!page_available(static_cast<Page>(i))) {
+            continue;
+        }
+        ImGui::SetCursorScreenPos(origin + ImVec2(px(20), top + step * static_cast<float>(row++)));
         ImGui::PushID(i);
         if (ui::nav_item(names[i], static_cast<int>(page_) == i, inner)) {
             set_page(static_cast<Page>(i));
@@ -1323,6 +1343,13 @@ void App::settings_page(float width) {
     ui::gap(10);
     Card card(width);
     ImGui::PushID("launcher");
+    row(width, t.online_enabled, t.online_enabled_detail, 42.0f, 24.0f, [&] {
+        bool on = page_available(Page::Multiplayer);
+        if (ui::toggle("online", on)) {
+            store("online.enabled", on ? "0" : "1");
+        }
+    });
+    inset_separator(width);
     row(width, t.offline_mode, t.offline_mode_detail, 42.0f, 24.0f, [&] {
         bool on = pref("offline") == "1";
         if (ui::toggle("offline", on)) {

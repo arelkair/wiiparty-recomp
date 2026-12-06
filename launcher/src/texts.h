@@ -360,6 +360,8 @@ struct Texts {
     const char* mp_language_detail;
     const char* mp_pal60;
     const char* mp_pal60_detail;
+    const char* online_enabled;
+    const char* online_enabled_detail;
 };
 
 void use_language(const std::string& code);

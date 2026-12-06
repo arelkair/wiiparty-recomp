@@ -56,6 +56,7 @@ public:
     bool consume(const SDL_Event& event);
     void frame();
     void set_page(Page page);
+    bool page_available(Page page) const;
     bool busy() const;
     bool quit() const;
     int exit_code() const;

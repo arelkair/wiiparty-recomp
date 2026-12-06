@@ -361,6 +361,8 @@ constexpr Texts kEnglish = {
     "Sets the game language for everyone in a room you host.",
     "60 Hz",
     "Uses 60 Hz for everyone in a room you host. Turn it off for 50 Hz.",
+    "Online play",
+    "Show Multiplayer to create or join experimental LAN rooms.",
 };
 
 constexpr Texts kSpanish = {
@@ -720,6 +722,8 @@ constexpr Texts kSpanish = {
     "Elige el idioma del juego para todos en la sala que crees.",
     "60 Hz",
     "Usa 60 Hz para todos en la sala que crees. Desactívalo para usar 50 Hz.",
+    "Juego en línea",
+    "Muestra Multijugador para crear salas LAN experimentales o unirte a ellas.",
 };
 
 constexpr Texts kGalician = {
@@ -1080,6 +1084,8 @@ constexpr Texts kGalician = {
     "Escolle o idioma do xogo para todos na sala que crees.",
     "60 Hz",
     "Usa 60 Hz para todos na sala que crees. Desactívao para usar 50 Hz.",
+    "Xogo en liña",
+    "Amosa Multixogador para crear salas LAN experimentais ou unirte a elas.",
 };
 
 constexpr Texts kTurkish = {
@@ -1440,6 +1446,8 @@ constexpr Texts kTurkish = {
     "Kurduğunuz odadaki herkesin oyun dilini belirler.",
     "60 Hz",
     "Kurduğunuz odadaki herkes için 60 Hz kullanır. 50 Hz için kapatın.",
+    "Çevrimiçi oyun",
+    "Deneysel yerel ağ odaları kurup katılmak için Çok oyunculu sayfasını gösterir.",
 };
 
 struct Detail {

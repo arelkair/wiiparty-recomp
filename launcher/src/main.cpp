@@ -153,7 +153,10 @@ int main(int argc, char** argv) {
         if (!screenshot_prefix.empty() && ++shot_frames == 45) {
             save_picture(renderer, screenshot_prefix + std::to_string(shot_page) + ".png");
             shot_frames = 0;
-            if (++shot_page == static_cast<int>(Page::Count)) {
+            do {
+                ++shot_page;
+            } while (shot_page < static_cast<int>(Page::Count) && !app.page_available(static_cast<Page>(shot_page)));
+            if (shot_page == static_cast<int>(Page::Count)) {
                 running = false;
             }
         }
