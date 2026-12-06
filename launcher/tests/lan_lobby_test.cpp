@@ -45,7 +45,8 @@ int main() {
     Lobby second;
     Lobby third;
     Lobby extra;
-    host.host("127.0.0.1", 0, kBuild, 6);
+    const lan_lobby::MatchSettings match{6, 2, false};
+    host.host("127.0.0.1", 0, kBuild, match);
     Snapshot open_room = wait_for(host, Status::Waiting, 1);
     check(open_room.status == Status::Waiting && !open_room.invite.empty(), "create room");
     const std::string& host_address = open_room.players.front();
@@ -82,7 +83,9 @@ int main() {
 
     host.start_match();
     Snapshot starting_host = wait_for(host, Status::Ready);
-    check(starting_host.status == Status::Ready && starting_host.launch.slot == 0 && starting_host.launch.input_delay == 6 && starting_host.launch.local_ipv4 == "127.0.0.1" &&
+    check(starting_host.status == Status::Ready && starting_host.launch.slot == 0 && starting_host.launch.match.input_delay == match.input_delay &&
+              lan_lobby::kMatchLanguages[starting_host.launch.match.language] == "fr" && !starting_host.launch.match.pal60 &&
+              starting_host.launch.local_ipv4 == "127.0.0.1" &&
               starting_host.launch.secret.size() == 64 && open_room.invite.find(starting_host.launch.secret) == std::string::npos,
           "host match handoff");
     const Lobby* guests[] = {&first, &third, &second};
@@ -90,7 +93,9 @@ int main() {
         Snapshot starting_guest = wait_for(*guests[i], Status::Ready);
         check(starting_guest.status == Status::Ready && starting_guest.launch.slot == i + 1 &&
                   starting_guest.launch.addresses == starting_host.launch.addresses && starting_guest.launch.secret == starting_host.launch.secret &&
-                  starting_guest.launch.local_ipv4 == starting_host.launch.local_ipv4 && starting_guest.launch.input_delay == 6,
+                  starting_guest.launch.local_ipv4 == starting_host.launch.local_ipv4 &&
+                  starting_guest.launch.match.input_delay == match.input_delay &&
+                  lan_lobby::kMatchLanguages[starting_guest.launch.match.language] == "fr" && !starting_guest.launch.match.pal60,
               "guest match handoff");
     }
     host.cancel();

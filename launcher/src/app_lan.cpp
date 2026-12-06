@@ -10,6 +10,8 @@
 #include "prefs.h"
 #include "subprocess.h"
 #include "texts.h"
+#include "wp/options.h"
+#include "wp/settings.h"
 
 namespace {
 
@@ -116,7 +118,8 @@ void App::lan_update() {
     bool started = !ec && start_detached(utf8_of(project_.executable()), project_.root, {
         {"WP_DETERMINISTIC", "1"}, {"WP_NET_ADDRS", launch.addresses}, {"WP_NET_SLOT", std::to_string(launch.slot)},
         {"WP_NET_SECRET", launch.secret}, {"WP_NET_BIND_LOCAL", "1"}, {"WP_NET_SHOW_ERRORS", "1"},
-        {"WP_NET_LANGUAGE", "en"}, {"WP_NET_PAL60", "1"}, {"WP_INPUT_DELAY", std::to_string(launch.input_delay)},
+        {"WP_NET_LANGUAGE", std::string(lan_lobby::kMatchLanguages[launch.match.language])},
+        {"WP_NET_PAL60", launch.match.pal60 ? "1" : "0"}, {"WP_INPUT_DELAY", std::to_string(launch.match.input_delay)},
         {"WP_LOG_FILE", utf8_of(logs / filename)}
     });
     lan_lobby_.cancel();
@@ -144,11 +147,31 @@ void App::multiplayer_page(float width) {
     ui::gap(10);
     Card card(width);
     if (idle) {
+        const auto& languages = lan_lobby::kMatchLanguages;
+        auto console_language = std::find(languages.begin(), languages.end(), value("system.language"));
+        int language = lan_match_language_.value_or(console_language == languages.end() ? 0 : static_cast<int>(console_language - languages.begin()));
+        bool pal60 = lan_match_pal60_.value_or(wp::settings::flag("system.pal60", nullptr));
+        std::vector<std::string> labels;
+        for (std::string_view code : languages) {
+            labels.push_back(wp::options::shown_value("system.language", std::string(code)));
+        }
+        row(width, t.mp_language, t.mp_language_detail, 200.0f, 36.0f, [&] {
+            if (ui::dropdown("match-language", labels, language, 200.0f)) {
+                lan_match_language_ = language;
+            }
+        });
+        inset_separator(width);
+        row(width, t.mp_pal60, t.mp_pal60_detail, 42.0f, 24.0f, [&] {
+            if (ui::toggle("match-pal60", pal60)) {
+                lan_match_pal60_ = !pal60;
+            }
+        });
+        inset_separator(width);
         row(width, t.mp_host, t.mp_host_detail, 150.0f, 36.0f, [&] {
             if (ui::button(t.mp_create, Kind::Primary, 150.0f, valid_port && !lan_addresses_.empty())) {
                 lan_error_.clear();
                 lan_lobby_.host(lan_addresses_[lan_address_index_], static_cast<uint16_t>(lan_port_), kLanBuild,
-                                static_cast<uint32_t>(lan_input_delay_));
+                                {static_cast<uint32_t>(lan_input_delay_), static_cast<uint8_t>(language), pal60});
             }
         });
         inset_separator(width);
@@ -212,7 +235,7 @@ void App::multiplayer_page(float width) {
     if (!idle) {
         lan_copied_ = lan_copied_ && room.status == Status::Waiting;
     }
-    ui::gap(28);
+    ui::gap(16);
 
     ui::text(t.mp_connection, Font::Semibold, ui::size::kDetail, p.secondary);
     ui::gap(10);
@@ -263,7 +286,7 @@ void App::multiplayer_page(float width) {
             ImGui::EndDisabled();
         });
     settings.end();
-    ui::gap(14);
+    ui::gap(8);
     ui::text(t.mp_footer, Font::Regular,
              ui::size::kDetail, p.tertiary, width);
 }

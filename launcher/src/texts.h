@@ -356,6 +356,10 @@ struct Texts {
     const char* mp_err_port;
     const char* mp_err_guest_expired;
     const char* mp_err_gone;
+    const char* mp_language;
+    const char* mp_language_detail;
+    const char* mp_pal60;
+    const char* mp_pal60_detail;
 };
 
 void use_language(const std::string& code);

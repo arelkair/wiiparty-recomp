@@ -5,6 +5,7 @@
 #include <atomic>
 #include <filesystem>
 #include <map>
+#include <optional>
 #include <set>
 #include <mutex>
 #include <thread>
@@ -166,6 +167,8 @@ private:
     char lan_invite_[160] = {};
     int lan_port_ = lan_lobby::kDefaultPort;
     int lan_input_delay_ = static_cast<int>(lan_lobby::kDefaultInputDelay);
+    std::optional<int> lan_match_language_;
+    std::optional<bool> lan_match_pal60_;
     bool lan_scanned_ = false;
     bool lan_copied_ = false;
     std::string lan_error_;

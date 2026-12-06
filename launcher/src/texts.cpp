@@ -357,6 +357,10 @@ constexpr Texts kEnglish = {
     "A player is already using that game port on this address.",
     "The invitation expired. Ask the host for a new code.",
     "The room closed or the invitation is no longer valid.",
+    "Match language",
+    "Sets the game language for everyone in a room you host.",
+    "60 Hz",
+    "Uses 60 Hz for everyone in a room you host. Turn it off for 50 Hz.",
 };
 
 constexpr Texts kSpanish = {
@@ -712,6 +716,10 @@ constexpr Texts kSpanish = {
     "Un jugador ya usa ese puerto de juego en esta dirección.",
     "La invitación caducó. Pide un código nuevo al anfitrión.",
     "La sala se cerró o la invitación ya no es válida.",
+    "Idioma de la partida",
+    "Elige el idioma del juego para todos en la sala que crees.",
+    "60 Hz",
+    "Usa 60 Hz para todos en la sala que crees. Desactívalo para usar 50 Hz.",
 };
 
 constexpr Texts kGalician = {
@@ -1068,6 +1076,10 @@ constexpr Texts kGalician = {
     "Un xogador xa usa ese porto de xogo neste enderezo.",
     "A invitación caducou. Pídelle un código novo ao anfitrión.",
     "A sala pechouse ou a invitación xa non é válida.",
+    "Idioma da partida",
+    "Escolle o idioma do xogo para todos na sala que crees.",
+    "60 Hz",
+    "Usa 60 Hz para todos na sala que crees. Desactívao para usar 50 Hz.",
 };
 
 constexpr Texts kTurkish = {
@@ -1424,6 +1436,10 @@ constexpr Texts kTurkish = {
     "Bu adresteki oyun portunu başka bir oyuncu kullanıyor.",
     "Davetin süresi doldu. Oda sahibinden yeni bir kod isteyin.",
     "Oda kapandı veya davet artık geçerli değil.",
+    "Maç dili",
+    "Kurduğunuz odadaki herkesin oyun dilini belirler.",
+    "60 Hz",
+    "Kurduğunuz odadaki herkes için 60 Hz kullanır. 50 Hz için kapatın.",
 };
 
 struct Detail {

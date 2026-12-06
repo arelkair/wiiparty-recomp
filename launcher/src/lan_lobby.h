@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <atomic>
 #include <cstdint>
 #include <mutex>
@@ -15,6 +16,14 @@ constexpr uint32_t kDefaultInputDelay = 4;
 constexpr uint32_t kMinInputDelay = 2;
 constexpr uint32_t kMaxInputDelay = 8;
 
+inline constexpr std::array<std::string_view, 6> kMatchLanguages{"en", "de", "fr", "es", "it", "nl"};
+
+struct MatchSettings {
+    uint32_t input_delay = kDefaultInputDelay;
+    uint8_t language = 0;
+    bool pal60 = true;
+};
+
 enum class Status { Idle, Connecting, Waiting, Starting, Ready, Error };
 
 enum class Error { None, InvalidAddress, CannotOpen, NoRandom, PlayerLeft, ConnectionClosed, HostExpired, InvalidInvite, Unreachable, CannotJoin, VersionMismatch, Full, DuplicatePort, GuestExpired, RoomGone };
@@ -24,7 +33,7 @@ struct Launch {
     uint32_t slot = 0;
     std::string secret;
     std::string local_ipv4;
-    uint32_t input_delay = kDefaultInputDelay;
+    MatchSettings match;
 };
 
 struct Snapshot {
@@ -41,7 +50,7 @@ class Lobby {
 public:
     ~Lobby();
 
-    void host(std::string ipv4, uint16_t port, std::string_view build, uint32_t input_delay = kDefaultInputDelay);
+    void host(std::string ipv4, uint16_t port, std::string_view build, MatchSettings match = {});
     void join(std::string invite, uint16_t local_udp_port, std::string_view build);
     void start_match();
     void cancel();
@@ -49,7 +58,7 @@ public:
 
 private:
     void publish(Snapshot snapshot);
-    void host_worker(std::string ipv4, uint16_t port, uint64_t build, uint32_t input_delay);
+    void host_worker(std::string ipv4, uint16_t port, uint64_t build, MatchSettings match);
     void join_worker(std::string invite, uint16_t local_udp_port, uint64_t build);
 
     mutable std::mutex mutex_;
