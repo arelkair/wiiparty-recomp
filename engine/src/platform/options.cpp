@@ -98,7 +98,7 @@ std::vector<std::string> choices(const std::string& key) {
         return scales;
     }
     if (key == "video.gpu") {
-        return {"auto", "power_saving", "system"};
+        return {"auto", "power_saving"};
     }
     if (key == "system.interface_language") {
         return {"en", "es", "gl", "tr"};

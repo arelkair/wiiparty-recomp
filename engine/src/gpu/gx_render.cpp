@@ -895,9 +895,6 @@ int requested_scale() {
 
 IDXGIAdapter1* preferred_adapter() {
     std::string choice = settings::text("video.gpu", "WP_GPU");
-    if (choice == "system") {
-        return nullptr;
-    }
     DXGI_GPU_PREFERENCE preference = choice == "power_saving" ? DXGI_GPU_PREFERENCE_MINIMUM_POWER : DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE;
     IDXGIFactory6* factory = nullptr;
     if (FAILED(CreateDXGIFactory1(__uuidof(IDXGIFactory6), reinterpret_cast<void**>(&factory)))) {
@@ -912,9 +909,6 @@ IDXGIAdapter1* preferred_adapter() {
             adapter = nullptr;
             continue;
         }
-        char name[128]{};
-        WideCharToMultiByte(CP_UTF8, 0, description.Description, -1, name, sizeof name - 1, nullptr, nullptr);
-        log::write("video", "adapter %s (%llu MB dedicated)", name, static_cast<unsigned long long>(description.DedicatedVideoMemory >> 20));
     }
     factory->Release();
     return adapter;
@@ -943,6 +937,24 @@ bool initialize() {
     if (FAILED(result)) {
         result = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, 0, nullptr, 0, D3D11_SDK_VERSION, &g_device.device, &level,
                                    &g_device.context);
+    }
+    if (SUCCEEDED(result)) {
+        IDXGIDevice* dxgi_device = nullptr;
+        IDXGIAdapter* used = nullptr;
+        DXGI_ADAPTER_DESC description{};
+        if (SUCCEEDED(g_device.device->QueryInterface(__uuidof(IDXGIDevice), reinterpret_cast<void**>(&dxgi_device))) &&
+            SUCCEEDED(dxgi_device->GetAdapter(&used)) && SUCCEEDED(used->GetDesc(&description))) {
+            char name[128]{};
+            WideCharToMultiByte(CP_UTF8, 0, description.Description, -1, name, sizeof name - 1, nullptr, nullptr);
+            log::write("video", "adapter %s (%llu MB dedicated, video.gpu %s)", name, static_cast<unsigned long long>(description.DedicatedVideoMemory >> 20),
+                       settings::text("video.gpu", "WP_GPU").c_str());
+        }
+        if (used) {
+            used->Release();
+        }
+        if (dxgi_device) {
+            dxgi_device->Release();
+        }
     }
     if (FAILED(result) || !create_target() || !create_pipeline()) {
         std::fputs("cannot initialise the D3D11 renderer\n", stderr);
