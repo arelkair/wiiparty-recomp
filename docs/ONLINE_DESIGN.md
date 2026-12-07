@@ -113,7 +113,7 @@ Allow launcher TCP on the host and game UDP on every player's chosen local port 
 
 The launcher uses TCP to distribute an authenticated roster, then passes it to the existing encrypted UDP lockstep runtime. It binds game traffic to the IPv4 address used by the lobby on that PC. The launcher starts room networking when a player creates or joins a room. The host advances each new connection separately and drops stalled handshakes after about three seconds. There is no central room directory or NAT traversal. The photo minigame readback limitation in deterministic mode still applies.
 
-Windows loopback tests covered four lobby slots, the handoff of the host’s match settings, the expiration of a silent connection, and joining and starting while another connection was silent. Earlier tests ran two headless game processes on one PC, including simulated packet loss and latency. Two separate PCs, four game processes and internet play over a shared mesh VPN remain untested.
+Windows loopback tests covered four lobby slots, the handoff of the host’s match settings, the expiration of a silent connection, and joining and starting while another connection was silent. Earlier tests ran two headless game processes on one PC, including simulated packet loss and latency. A short manual check between two Windows PCs over Hamachi created and joined a room and started the match on both PCs, which were closed again right away; the match was not played through and the logs were not inspected. Longer play over a mesh VPN, three or four PCs and four game processes remain untested.
 
 ## Plan
 
