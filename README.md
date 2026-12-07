@@ -34,7 +34,7 @@ Tracked in `games/wiiparty/analysis/progress.csv`:
 | **Audio Pipeline** | **100%** | Recompiled AX microcode; its output matches Dolphin's sample for sample on the title music; Wii Remote speaker sound is played. |
 | **Game Flow** | **90%** | A full 17-round Board Game Island game; every Free Play minigame played by hand, all 79 without faults. |
 | **Input System** | **80%** | Emulated Wii Remote over emulated Bluetooth; keyboard, mouse, up to four gamepads and real Wii Remotes; an optional window on the minigame explanation screens lists the PC key of each button. |
-| **PC Features** | **80%** | Single-file launcher, Mii file loading, in-game options menu (F10), key bindings, controls window, save backups, custom textures; ultrawide and online are still planned. |
+| **PC Features** | **80%** | Single-file launcher, Mii file loading, in-game options menu (Esc or F10), key bindings, controls window, save backups, custom textures; ultrawide and online are still planned. |
 
 ### Known Limitations
 
@@ -53,7 +53,7 @@ Tracked in `games/wiiparty/analysis/progress.csv`:
 > Windows Defender may flag the launcher as a false positive, because it is not code-signed. Compare the file with the SHA-256 listed on the release, and add an exclusion for the install folder instead of turning the antivirus off. The full source code of the launcher is in this repository.
 
 > [!TIP]
-> Press F10 while you play to open the options menu: internal resolution, full screen, key bindings and custom textures. The Controls page of the launcher shows the PC key of every button.
+> Press Esc or F10 while you play to open the options menu: internal resolution, full screen, key bindings and custom textures. The Controls page of the launcher shows the PC key of every button.
 
 The launcher downloads any missing build tools from their official sites and checks each one against its published SHA-256. Nothing from the game is downloaded and nothing leaves your computer.
 
@@ -77,7 +77,7 @@ The launcher downloads any missing build tools from their official sites and che
 2. Download `wiipartyrecomp-launcher-x86_64.AppImage`, make it executable (`chmod +x wiipartyrecomp-launcher-x86_64.AppImage`, or Properties > Permissions in your file manager) and open it.
 3. Choose your disc and press **Install**, then **Play**. The launcher downloads only nodtool; the game is installed in `~/.local/share/WiiPartyRecomp`.
 
-The launcher needs glibc 2.38 or newer (Ubuntu 24.04, Debian 13, Fedora 39 or later) and the game needs OpenGL 4.1. The Linux version has been tested on Ubuntu 24.04 only (under WSL); reports from other distributions, desktops and graphics cards are very welcome.
+The launcher needs glibc 2.30 or newer (Ubuntu 20.04, Debian 11, Fedora 32 or later; the AppImage is built on Debian 11), the build needs GCC 10 or newer, and the game needs OpenGL 4.1. The Linux version has been tested on Ubuntu 24.04 only (under WSL); reports from other distributions, desktops and graphics cards are very welcome.
 
 The build runs once, at low priority, with as many parallel jobs as your memory allows. Updating to a newer launcher rebuilds the game and keeps your saves and settings.
 
@@ -100,7 +100,7 @@ Every key can be changed on the launcher's **Controls** page or in `games/wiipar
 | PC key | Action |
 | :--- | :--- |
 | F9 | Screenshot to the `screenshots` folder |
-| F10 | Options menu over the game |
+| Esc or F10 | Options menu over the game |
 | F11 | Full screen |
 | F12 | Frame capture for debugging |
 
@@ -140,7 +140,7 @@ The launcher has a Miis page that links an online Mii editor and loads the Wii M
 ### Platforms
 
 - **Windows 10 and 11:** supported.
-- **Linux:** experimental. The launcher is an AppImage and the game plays with an OpenGL renderer, keyboard, mouse, audio, the F10 menu and custom texture packs (tested on Ubuntu 24.04; gamepad support is built in but not yet tested there). **Help wanted:** Linux testers with different GPUs and desktops, please open an issue or a discussion.
+- **Linux:** experimental. The launcher is an AppImage and the game plays with an OpenGL renderer, keyboard, mouse, audio, the Esc or F10 menu and custom texture packs (tested on Ubuntu 24.04; gamepad support is built in but not yet tested there). **Help wanted:** Linux testers with different GPUs and desktops, please open an issue or a discussion.
 - **macOS:** planned after Linux. **Help wanted:** if you have a Mac and would like to test builds in the future, please open an issue or a discussion.
 - **Linux ARM64:** planned. The game is built for x86_64 today.
 

@@ -38,7 +38,7 @@ State on 2026-09-29, measured with GCC 13.3, CMake 3.28 and Ninja 1.11 on Ubuntu
 ## Building on Linux
 
 - Packages: the lists in the README (compiler, CMake, Ninja, Python, curl and the X11, Wayland, OpenGL, audio, udev and D-Bus development files SDL3 is built with, since Ubuntu 24.04 has no SDL3 3.4 package). The build stops with those lists when SDL3 found no window or audio system.
-- The AppImage runs on glibc 2.38 or newer (Ubuntu 24.04, Debian 13, Fedora 39 and later), since it is built on Ubuntu 24.04.
+- The AppImage runs on glibc 2.30 or newer (Ubuntu 20.04, Debian 11, Fedora 32 and later), since it is built on Debian 11; the launcher binary of 0.1.29 asks for GLIBC_2.30 at most.
 - `cmake -S . -B ~/wp-build -G Ninja -DCMAKE_BUILD_TYPE=Release` and `cmake --build ~/wp-build`; without SDL3 the game builds headless.
 - In WSL, Mesa picks its software renderer by default; `GALLIUM_DRIVER=d3d12` uses the PC's GPU.
 

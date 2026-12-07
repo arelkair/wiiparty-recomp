@@ -1,2 +1,4 @@
 User-agent: *
 Allow: /
+
+Sitemap: https://wiipartyrecomp.arelkair.dev/sitemap.xml
