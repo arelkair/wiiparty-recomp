@@ -1477,6 +1477,15 @@ Build cost: each addition of a replaced function regenerates `functions.h` and r
 - Release files: the Windows launcher, the offline pack and the sources zip were built on Windows; the AppImage was built on Debian 11 in WSL2 (needs glibc 2.29). The release notes are in `build/RELEASE_NOTES_v0.1.20-alpha.md` (not committed).
 - The EFB copy change is not measured in game yet (no integrated GPU available when it was written).
 
+## Version 0.1.29-alpha (2026-12-07)
+
+- Build 2612-038 (game and launcher).
+- The diagnostics report now includes the first compiler errors of the last install (`--- first errors of the last install ---`) and the launcher saves `build/install.log` also when an install started from the window fails; before, only installs started from the command line wrote it, so reports from failed installs had no error text. Motivation: four of five reviews of 0.1.28 on a third-party launcher site report that the build does not finish, three of them at 39 %, and the cause is not known. Measured on the development PC: one of the largest generated sources compiles in 6 s with a peak of about 400 MB, so memory per job is not the explanation, and the longest object path of the build is 115 characters.
+- Controls page of the launcher redesigned: one view with the gamepad in the centre and the assignments on both sides, a Gamepad and Keyboard switch, and lines from each assignment to its part of the pad that light when pressed. Each of the four Wii Remote directions can be reassigned, and every physical input (including each direction of both sticks) can be chosen. With the default Automatic setting the D-pad and the left stick still move, as before; a physical input assigned to another action no longer also moves, and the game ignores custom directions when the remote is held sideways, as it already did for custom buttons.
+- In-game menu redesigned: Escape opens it (F10 still works), four sections (Video, Controls, System, Audio), previous and next section with Tab, PageUp and PageDown or the gamepad shoulders, animated transitions and a dimmed game behind it.
+- Development online transport: invitation codes (`engine/src/net/invite.cpp`). Active only with the online environment variables; it has not been run between two instances yet.
+- Verification of this version: the runtime tests pass and the launcher and the game build. The menu and the controls page were checked in screenshots and renders; they were not tried with a real gamepad, and the determinism check was not rerun for this build.
+
 ## Version 0.1.28-alpha (2026-11-28)
 
 - Build 2611-037 (game and launcher).
