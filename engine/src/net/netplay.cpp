@@ -234,6 +234,10 @@ bool same_address(const sockaddr_in& a, const sockaddr_in& b) {
     return a.sin_addr.s_addr == b.sin_addr.s_addr && a.sin_port == b.sin_port;
 }
 
+bool address_known(const Peer& peer) {
+    return peer.address.sin_port != 0;
+}
+
 void check_hashes(State& s) {
     for (uint32_t p = 0; p < s.players; p++) {
         if (p == s.slot) {
@@ -312,7 +316,19 @@ void handle(State& s, const uint8_t* data, size_t size, const sockaddr_in& from)
         return;
     }
     Peer& peer = s.peers[slot];
-    if (!same_address(from, peer.address)) {
+    bool learn = !address_known(peer);
+    if (learn) {
+        uint8_t expected[16];
+        if (type != kHello || size != kHelloSize) {
+            return;
+        }
+        crypto::keyed_hash(s.hello_key, data, size - 16, expected, 16);
+        if (!crypto::equal16(expected, data + size - 16)) {
+            return;
+        }
+        peer.address = from;
+        log::write("net", "slot %u joined the room", slot);
+    } else if (!same_address(from, peer.address)) {
         return;
     }
     int64_t second = std::chrono::duration_cast<std::chrono::seconds>(Clock::now().time_since_epoch()).count();
@@ -442,7 +458,7 @@ void handle(State& s, const uint8_t* data, size_t size, const sockaddr_in& from)
 
 void send_hello(State& s) {
     for (uint32_t p = 0; p < s.players; p++) {
-        if (p == s.slot) {
+        if (p == s.slot || !address_known(s.peers[p])) {
             continue;
         }
         std::vector<uint8_t> packet;
@@ -471,7 +487,7 @@ void send_inputs(State& s) {
             continue;
         }
         Peer& peer = s.peers[p];
-        if (!peer.has_keys) {
+        if (!peer.has_keys || !address_known(peer)) {
             continue;
         }
         minimum_ack = std::min(minimum_ack, peer.acked);
@@ -570,6 +586,11 @@ bool parse_address(const std::string& text, sockaddr_in& out) {
     }
     std::string host = text.substr(0, colon);
     int port = std::atoi(text.c_str() + colon + 1);
+    if (port == 0 && host == "0.0.0.0") {
+        out = sockaddr_in{};
+        out.sin_family = AF_INET;
+        return true;
+    }
     if (port <= 0 || port > 65535) {
         return false;
     }

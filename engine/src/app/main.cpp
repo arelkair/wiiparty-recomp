@@ -18,6 +18,7 @@
 #include "wp/disc.h"
 #include "wp/dol.h"
 #include "wp/game.h"
+#include "wp/invite.h"
 #include "wp/build_info.h"
 #include "wp/log.h"
 #include "wp/online_profile.h"
@@ -149,6 +150,18 @@ int run(int argc, char** argv) {
 
 int main(int argc, char** argv) {
     std::set_terminate(report_terminate);
+    {
+        std::string message;
+        int applied = wp::invite::apply_environment(message);
+        if (applied < 0) {
+            std::fprintf(stderr, "%s\n", message.c_str());
+            return 2;
+        }
+        if (applied == 2) {
+            std::printf("Invitation code: %s\n", message.c_str());
+            std::fflush(stdout);
+        }
+    }
     if (const char* log_path = std::getenv("WP_LOG_FILE")) {
         wp::log::write("boot", "log started");
         wp::log::write("boot", "build %s", wp::build_info::fingerprint());

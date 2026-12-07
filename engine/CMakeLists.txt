@@ -28,6 +28,7 @@ add_library(wp_engine STATIC
     src/net/netplay.cpp
     src/net/online_profile.cpp
     src/net/crypto.cpp
+    src/net/invite.cpp
     ${CMAKE_SOURCE_DIR}/third_party/monocypher/monocypher.c
     src/core/build_info.cpp
     src/input/wiimote.cpp
