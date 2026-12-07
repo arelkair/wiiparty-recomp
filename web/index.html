@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Wii Party Recomp</title>
+    <meta name="description" content="Wii Party running natively on Windows and Linux, with no emulator. Free and open source; bring your own disc." />
+    <link rel="canonical" href="https://wiipartyrecomp.arelkair.dev/" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#121214" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Wii Party Recomp" />
+    <meta property="og:description" content="Wii Party running natively on Windows and Linux, with no emulator." />
+    <meta property="og:url" content="https://wiipartyrecomp.arelkair.dev/" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/fonts/allo-variable-friendly.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="container header-row">
+        <a class="brand" href="/">
+          <img class="die" src="/favicon.svg" alt="" width="28" height="28" />
+          <span>Wii Party Recomp</span>
+        </a>
+        <nav class="nav" aria-label="Sections">
+          <a class="nav-link" href="#how">How it works</a>
+          <a class="nav-link" href="#progress">Progress</a>
+          <a class="nav-link" href="/download">Download</a>
+          <a class="nav-link" href="#faq">Questions</a>
+          <a class="pill pill-control pill-small" href="https://github.com/arelkair/wiiparty-recomp">GitHub</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" tabindex="-1">
+      <section class="hero container" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <h1 id="hero-title">Wii Party Recomp</h1>
+          <p class="lead">Wii Party, native on your PC at 60 fps. No emulator.</p>
+          <div class="actions">
+            <a class="pill pill-primary" href="/download">Download for Windows</a>
+            <a class="pill pill-control" href="/download#linux">Get the Linux version</a>
+          </div>
+          <p class="note">Alpha, free and open source. You need your own copy of the game.</p>
+        </div>
+
+        <div class="launcher" role="img" aria-label="The launcher on its Game page, ready to play">
+          <div class="launcher-side" aria-hidden="true">
+            <div class="launcher-title">
+              <img class="die" src="/favicon.svg" alt="" width="40" height="40" />
+              <span>Wii Party</span>
+            </div>
+            <span class="launcher-nav is-active">Game</span>
+            <span class="launcher-nav">Settings</span>
+            <span class="launcher-nav">Saves</span>
+            <span class="launcher-nav">Controls</span>
+            <span class="launcher-nav">Licenses</span>
+          </div>
+          <div class="launcher-main" aria-hidden="true">
+            <img class="die" src="/favicon.svg" alt="" width="72" height="72" />
+            <span class="launcher-name">Wii Party</span>
+            <span class="launcher-status">Ready to play.</span>
+            <span class="launcher-play">Play</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="section container" id="how" aria-labelledby="how-title">
+        <div class="section-head">
+          <h2 id="how-title">How it works</h2>
+          <p>The launcher translates the game from your own disc into a native program, once, before you play.</p>
+        </div>
+        <div class="split">
+          <ol class="card list steps">
+            <li>
+              <span class="step-number">1</span>
+              <span><strong>Your disc.</strong> Choose your copy of Wii Party. Nothing from the game is downloaded and nothing leaves your computer.</span>
+            </li>
+            <li>
+              <span class="step-number">2</span>
+              <span><strong>Translated to C++.</strong> Every PowerPC instruction becomes C++, and the game’s audio code is recompiled too.</span>
+            </li>
+            <li>
+              <span class="step-number">3</span>
+              <span><strong>A native program.</strong> Graphics, audio, Wii Remotes, disc and storage are rebuilt underneath it.</span>
+            </li>
+          </ol>
+          <figure class="card code" aria-labelledby="code-caption">
+            <div class="code-head" aria-hidden="true"><span>PowerPC</span><span>C++</span></div>
+            <div class="code-body">
+              <div class="pair"><code class="ppc">lwz  r3, 0x10(r31)</code><code class="cpp">ea = c.r[31] + 0x10u;<br />c.r[3] = wp::rd32(ea);</code></div>
+              <div class="pair"><code class="ppc">addi r3, r3, 1</code><code class="cpp">c.r[3] = c.r[3] + 0x1u;</code></div>
+              <div class="pair"><code class="ppc">stw  r3, 0x10(r31)</code><code class="cpp">ea = c.r[31] + 0x10u;<br />wp::wr32(ea, c.r[3]);</code></div>
+            </div>
+            <figcaption id="code-caption" class="visually-hidden">Three PowerPC instructions and the C++ the recompiler writes for them.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="section container" id="progress" aria-labelledby="progress-title">
+        <div class="section-head">
+          <h2 id="progress-title">Progress</h2>
+          <p>Alpha, about 93% overall. Board Game Island plays from start to finish, and all 79 Free Play minigames have been played without faults.</p>
+        </div>
+        <ul class="card list meters">
+          <li class="v100"><span>Recompilation toolchain</span><span class="meter-value">100%</span><span class="meter" aria-hidden="true"></span></li>
+          <li class="v100"><span>System runtime</span><span class="meter-value">100%</span><span class="meter" aria-hidden="true"></span></li>
+          <li class="v100"><span>Graphics</span><span class="meter-value">100%</span><span class="meter" aria-hidden="true"></span></li>
+          <li class="v100"><span>Audio</span><span class="meter-value">100%</span><span class="meter" aria-hidden="true"></span></li>
+          <li class="v90"><span>Game flow</span><span class="meter-value">90%</span><span class="meter" aria-hidden="true"></span></li>
+          <li class="v80"><span>Input</span><span class="meter-value">80%</span><span class="meter" aria-hidden="true"></span></li>
+          <li class="v80"><span>PC features</span><span class="meter-value">80%</span><span class="meter" aria-hidden="true"></span></li>
+        </ul>
+      </section>
+
+      <section class="section container" id="controls" aria-labelledby="controls-title">
+        <div class="section-head">
+          <h2 id="controls-title">Play your way</h2>
+          <p>Locked 60 fps, about 1.5 CPU threads and about 600 MB of memory, with whatever you have to hand.</p>
+        </div>
+        <div class="split split-pad">
+          <div class="pad-stage">
+            <img class="gamepad" src="/images/gamepad.svg" alt="An Xbox controller, one of the gamepads the game accepts" width="1535" height="954" loading="lazy" />
+          </div>
+          <ul class="card list rows">
+            <li><span>Mouse and keyboard</span><span class="row-detail">The mouse is the pointer</span></li>
+            <li><span>Up to four gamepads</span><span class="row-detail">Gyroscope pointer, motion, rumble</span></li>
+            <li><span>Real Wii Remotes</span><span class="row-detail">Paired with the PC</span></li>
+            <li><span>Options while you play</span><span class="row-detail"><kbd>F10</kbd></span></li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="section container" id="install" aria-labelledby="install-title">
+        <div class="section-head">
+          <h2 id="install-title">Install</h2>
+          <p>About 10 minutes on a 6-core processor, then the game is yours to play offline.</p>
+        </div>
+        <div class="split">
+          <ol class="card list steps">
+            <li><span class="step-number">1</span><span>Download <code>wiipartyrecomp-launcher.exe</code>. It is the only file you need.</span></li>
+            <li><span class="step-number">2</span><span>Open it, choose your copy of Wii Party (<code>.iso</code>, <code>.wbfs</code>, <code>.rvz</code>, <code>.ciso</code>, <code>.wia</code> or <code>.gcm</code>) and press Install.</span></li>
+            <li><span class="step-number">3</span><span>When it finishes, press Play.</span></li>
+          </ol>
+          <ul class="card list rows" aria-label="Requirements">
+            <li><span>System</span><span class="row-detail">Windows 10 or 11, 64-bit</span></li>
+            <li><span>Free space</span><span class="row-detail">About 5 GB</span></li>
+            <li><span>Memory</span><span class="row-detail">4 GB, 8 GB for a faster build</span></li>
+            <li><span>Disc</span><span class="row-detail">Europe (SUPP01) or USA (SUPE01)</span></li>
+          </ul>
+        </div>
+        <div class="notes">
+          <p>Windows Defender may flag the launcher, because it is not code-signed. Check its SHA-256 on the <a href="https://github.com/arelkair/wiiparty-recomp/releases/latest">release page</a> and exclude the install folder rather than turning the antivirus off. No internet on that PC? Take the <a href="https://github.com/arelkair/wiiparty-recomp/releases/latest/download/wiipartyrecomp-offline-windows.zip">offline pack</a>.</p>
+          <p>Linux is experimental and needs glibc 2.38 or newer and OpenGL 4.1. The <a href="/download#linux">download page</a> has the AppImage, its build tools and how to verify every file.</p>
+        </div>
+      </section>
+
+      <section class="section container" id="faq" aria-labelledby="faq-title">
+        <div class="section-head">
+          <h2 id="faq-title">Questions</h2>
+        </div>
+        <div class="card faq">
+          <details>
+            <summary>Does the download include the game?</summary>
+            <p>No. The launcher builds the game on your PC from your own disc. It downloads only the build tools, checks each against its published SHA-256, and nothing from the game leaves your computer.</p>
+          </details>
+          <details>
+            <summary>How is this different from an emulator?</summary>
+            <p>An emulator reads the console’s code while the game runs. Here that code is translated to C++ once, before you play, and compiled into an ordinary PC program.</p>
+          </details>
+          <details>
+            <summary>Will an update keep my saves?</summary>
+            <p>Yes. A newer launcher rebuilds the game and keeps your saves and settings.</p>
+          </details>
+          <details>
+            <summary>Something does not work. Where do I report it?</summary>
+            <p>Open a <a href="https://github.com/arelkair/wiiparty-recomp/issues/new?template=bug_report.yml">bug report</a> with <code>logs/game.log</code> attached. If a minigame or a mode worked, or did not, the <a href="https://github.com/arelkair/wiiparty-recomp/issues/new?template=minigame_report.yml">minigame report</a> helps too.</p>
+          </details>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-row">
+        <p>An independent project, not affiliated with or endorsed by Nintendo. You must supply your own legally obtained game files; no Nintendo code, game assets or game files are included.</p>
+        <p>Copyright 2026 Arel Kair and the Wii Party Recomp contributors, under the <a href="https://github.com/arelkair/wiiparty-recomp?tab=GPL-3.0-1-ov-file">GPL-3.0-or-later</a>. Controller drawing from the <a href="https://github.com/AL2009man/Gamepad-Asset-Pack">Gamepad Asset Pack</a> by Al. Lopez, MIT. Made by <a href="https://arelkair.dev">Arel Kair</a>.</p>
+      </div>
+    </footer>
+  </body>
+</html>

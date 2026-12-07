@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Download, Wii Party Recomp</title>
+    <meta name="description" content="Download the Wii Party Recomp launcher for Windows or Linux, verify it and install the game from your own disc." />
+    <link rel="canonical" href="https://wiipartyrecomp.arelkair.dev/download" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#121214" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Download Wii Party Recomp" />
+    <meta property="og:description" content="The launcher for Windows and Linux. Free and open source; bring your own disc." />
+    <meta property="og:url" content="https://wiipartyrecomp.arelkair.dev/download" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/fonts/allo-variable-friendly.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="container header-row">
+        <a class="brand" href="/">
+          <img class="die" src="/favicon.svg" alt="" width="28" height="28" />
+          <span>Wii Party Recomp</span>
+        </a>
+        <nav class="nav" aria-label="Sections">
+          <a class="nav-link" href="/#how">How it works</a>
+          <a class="nav-link" href="/#progress">Progress</a>
+          <a class="nav-link" href="/download" aria-current="page">Download</a>
+          <a class="nav-link" href="/#faq">Questions</a>
+          <a class="pill pill-control pill-small" href="https://github.com/arelkair/wiiparty-recomp">GitHub</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" tabindex="-1">
+      <section class="page-hero container" aria-labelledby="download-title">
+        <h1 id="download-title">Download</h1>
+        <p class="lead">The launcher builds the game from your own disc. Free and open source.</p>
+      </section>
+
+      <section class="container" aria-label="Platforms">
+        <div class="platforms">
+          <article class="card platform" id="windows" aria-labelledby="windows-title">
+            <div class="platform-head">
+              <h2 id="windows-title">Windows</h2>
+              <span class="chip chip-success">Supported</span>
+            </div>
+            <ul class="list rows">
+              <li><span>System</span><span class="row-detail">Windows 10 or 11, 64-bit</span></li>
+              <li><span>Free space</span><span class="row-detail">About 5 GB</span></li>
+              <li><span>Memory</span><span class="row-detail">4 GB, 8 GB or more for the build</span></li>
+              <li><span>File</span><span class="row-detail"><code>wiipartyrecomp-launcher.exe</code></span></li>
+            </ul>
+            <div class="platform-actions">
+              <a class="pill pill-primary" href="https://github.com/arelkair/wiiparty-recomp/releases/latest/download/wiipartyrecomp-launcher.exe">Download for Windows</a>
+              <a class="pill pill-control" href="https://github.com/arelkair/wiiparty-recomp/releases/latest/download/wiipartyrecomp-offline-windows.zip">Offline pack, about 185 MB</a>
+            </div>
+          </article>
+
+          <article class="card platform" id="linux" aria-labelledby="linux-title">
+            <div class="platform-head">
+              <h2 id="linux-title">Linux</h2>
+              <span class="chip">Experimental</span>
+            </div>
+            <ul class="list rows">
+              <li><span>System</span><span class="row-detail">x86_64, glibc 2.38 or newer</span></li>
+              <li><span>Distributions</span><span class="row-detail">Ubuntu 24.04, Debian 13, Fedora 39 or later</span></li>
+              <li><span>Graphics</span><span class="row-detail">OpenGL 4.1</span></li>
+              <li><span>File</span><span class="row-detail"><code>wiipartyrecomp-launcher-x86_64.AppImage</code></span></li>
+            </ul>
+            <div class="platform-actions">
+              <a class="pill pill-primary" href="https://github.com/arelkair/wiiparty-recomp/releases/latest/download/wiipartyrecomp-launcher-x86_64.AppImage">Download AppImage</a>
+              <a class="pill pill-control" href="#install-linux">Install steps</a>
+            </div>
+          </article>
+        </div>
+        <p class="platforms-note">macOS and Linux ARM64 are planned. Older builds and changelogs are on the <a href="https://github.com/arelkair/wiiparty-recomp/releases">releases page</a>.</p>
+      </section>
+
+      <section class="section container" id="install-windows" aria-labelledby="install-windows-title">
+        <div class="section-head">
+          <h2 id="install-windows-title">Install on Windows</h2>
+          <p>About 10 minutes on a 6-core processor. The build runs once, at low priority.</p>
+        </div>
+        <ol class="card list steps steps-wide">
+          <li><span class="step-number">1</span><span>Download <code>wiipartyrecomp-launcher.exe</code>. It is the only file you need.</span></li>
+          <li><span class="step-number">2</span><span>Open it and choose your copy of Wii Party: <code>.iso</code>, <code>.wbfs</code>, <code>.rvz</code>, <code>.ciso</code>, <code>.wia</code> or <code>.gcm</code>.</span></li>
+          <li><span class="step-number">3</span><span>Press Install. Missing build tools come from their official sites, each checked against its SHA-256.</span></li>
+          <li><span class="step-number">4</span><span>When it finishes, press Play.</span></li>
+        </ol>
+      </section>
+
+      <section class="section container" id="install-linux" aria-labelledby="install-linux-title">
+        <div class="section-head">
+          <h2 id="install-linux-title">Install on Linux</h2>
+          <p>Tested on Ubuntu 24.04 so far. Reports from other distributions and graphics cards are welcome.</p>
+        </div>
+        <div class="split">
+          <ol class="card list steps">
+            <li><span class="step-number">1</span><span>Install the build tools with your package manager.</span></li>
+            <li><span class="step-number">2</span><span>Make the AppImage executable with <code>chmod +x</code>, or in Properties, Permissions, and open it.</span></li>
+            <li><span class="step-number">3</span><span>Choose your disc, press Install, then Play. The game goes to <code>~/.local/share/WiiPartyRecomp</code>.</span></li>
+          </ol>
+          <div class="card commands">
+            <details open>
+              <summary>Debian and Ubuntu</summary>
+              <pre><code>sudo apt install g++ cmake ninja-build python3 curl libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev wayland-protocols libdecor-0-dev libegl-dev libgl-dev libpulse-dev libasound2-dev libudev-dev libdbus-1-dev</code></pre>
+            </details>
+            <details>
+              <summary>Fedora</summary>
+              <pre><code>sudo dnf install gcc-c++ cmake ninja-build python3 curl libX11-devel libXext-devel libXrandr-devel libXcursor-devel libXi-devel libXScrnSaver-devel libXtst-devel libxkbcommon-devel wayland-devel wayland-protocols-devel libdecor-devel mesa-libEGL-devel mesa-libGL-devel pulseaudio-libs-devel alsa-lib-devel systemd-devel dbus-devel</code></pre>
+            </details>
+            <details>
+              <summary>Arch</summary>
+              <pre><code>sudo pacman -S --needed gcc cmake ninja python curl sdl3</code></pre>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <section class="section container" id="verify" aria-labelledby="verify-title">
+        <div class="section-head">
+          <h2 id="verify-title">Verify your download</h2>
+          <p>The launcher is not code-signed, so Windows Defender may flag it. Every release lists the SHA-256 of each file and carries <code>SHA256SUMS.txt</code>.</p>
+        </div>
+        <div class="split">
+          <div class="card snippet">
+            <span class="snippet-label">PowerShell</span>
+            <pre><code>Get-FileHash wiipartyrecomp-launcher.exe</code></pre>
+          </div>
+          <div class="card snippet">
+            <span class="snippet-label">Linux</span>
+            <pre><code>sha256sum -c SHA256SUMS.txt</code></pre>
+          </div>
+        </div>
+        <p class="aside">If the hash matches, add an exclusion for the install folder instead of turning the antivirus off. The launcher’s source code is in the <a href="https://github.com/arelkair/wiiparty-recomp">repository</a>.</p>
+      </section>
+
+      <section class="section container" id="offline" aria-labelledby="offline-title">
+        <div class="split">
+          <div class="section-head">
+            <h2 id="offline-title">No internet on that PC?</h2>
+            <p>The offline pack for Windows carries every build tool, so the install never connects. Unzip it and open the launcher inside, then turn on Offline mode in Settings to stop update checks.</p>
+            <div class="actions">
+              <a class="pill pill-control" href="https://github.com/arelkair/wiiparty-recomp/releases/latest/download/wiipartyrecomp-offline-windows.zip">Download the offline pack</a>
+            </div>
+            <p class="note">The source code of the GPL tools in the pack is published next to it as <a href="https://github.com/arelkair/wiiparty-recomp/releases/latest/download/wiipartyrecomp-sources.zip">wiipartyrecomp-sources.zip</a>.</p>
+          </div>
+          <div class="section-head">
+            <h2 id="discs-title">Which disc works?</h2>
+            <ul class="card list rows" aria-labelledby="discs-title">
+              <li><span>Europe, SUPP01</span><span class="chip chip-success">Supported</span></li>
+              <li><span>USA, SUPE01</span><span class="chip chip-success">Supported</span></li>
+              <li><span>Japan, SUPJ01</span><span class="chip">Experimental</span></li>
+              <li><span>Korea</span><span class="chip chip-muted">Not yet</span></li>
+            </ul>
+          </div>
+        </div>
+        <p class="aside">A newer launcher rebuilds the game and keeps your saves and settings.</p>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-row">
+        <p>An independent project, not affiliated with or endorsed by Nintendo. You must supply your own legally obtained game files; no Nintendo code, game assets or game files are included.</p>
+        <p>Copyright 2026 Arel Kair and the Wii Party Recomp contributors, under the <a href="https://github.com/arelkair/wiiparty-recomp?tab=GPL-3.0-1-ov-file">GPL-3.0-or-later</a>. Made by <a href="https://arelkair.dev">Arel Kair</a>.</p>
+      </div>
+    </footer>
+  </body>
+</html>
