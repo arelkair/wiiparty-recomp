@@ -32,6 +32,7 @@
 #ifdef _WIN32
 #include <dwmapi.h>
 #include <windows.h>
+#include <shellapi.h>
 #endif
 
 using ui::Font;
@@ -88,6 +89,50 @@ std::string tail_of(const std::filesystem::path& path, size_t lines) {
     std::string text;
     for (const std::string& line : kept) {
         text += line + "\n";
+    }
+    return text.empty() ? "(none)\n" : text;
+}
+
+std::string first_errors_of(const std::filesystem::path& path) {
+    constexpr size_t kRegions = 3;
+    constexpr size_t kRegionLines = 25;
+    constexpr const char* kMarks[] = {"failed:", "error", "fatal", "undefined reference", "killed", "no space left", "cannot", "could not", "unable to", "terminated"};
+    std::ifstream file(path, std::ios::binary);
+    std::vector<std::string> lines;
+    for (std::string line; std::getline(file, line);) {
+        if (!line.empty() && line.back() == '\r') {
+            line.pop_back();
+        }
+        lines.push_back(line);
+    }
+    auto marked = [&](const std::string& line) {
+        std::string low = line;
+        for (char& letter : low) {
+            if (letter >= 'A' && letter <= 'Z') {
+                letter = static_cast<char>(letter - 'A' + 'a');
+            }
+        }
+        for (const char* mark : kMarks) {
+            if (low.find(mark) != std::string::npos) {
+                return true;
+            }
+        }
+        return false;
+    };
+    std::string text;
+    size_t regions = 0;
+    for (size_t i = 0; i < lines.size() && regions < kRegions;) {
+        if (!marked(lines[i])) {
+            i++;
+            continue;
+        }
+        size_t end = std::min(lines.size(), i + kRegionLines);
+        for (size_t j = i; j < end; j++) {
+            text += lines[j] + "\n";
+        }
+        text += "...\n";
+        regions++;
+        i = end;
     }
     return text.empty() ? "(none)\n" : text;
 }
@@ -234,6 +279,7 @@ constexpr float kSidebarWidth = 232.0f;
 constexpr float kPagePaddingX = 48.0f;
 constexpr float kPagePaddingTop = 44.0f;
 constexpr float kContentMaxWidth = 720.0f;
+constexpr float kControlsMaxWidth = 960.0f;
 constexpr size_t kLogLimit = 6000;
 constexpr size_t kLongestRoot = 100;
 
@@ -290,11 +336,6 @@ std::string folder_kilobytes(const std::filesystem::path& folder) {
         }
     }
     return std::to_string((total + 1023) / 1024);
-}
-
-std::string shown_keys(const std::string& value) {
-    std::string text = wp::keymap::format(wp::keymap::parse(value).codes, ", ");
-    return text.empty() ? texts().keys_none : text;
 }
 
 std::string gigabytes(double value) {
@@ -790,8 +831,77 @@ void App::frame() {
     page(viewport->Size.x - px(kSidebarWidth), height - bar);
     titlebar::draw(window_, viewport->Pos, viewport->Size.x);
     restore_modal();
+    delete_modal();
     repair_modal();
     ImGui::End();
+}
+
+namespace {
+
+bool begin_dialog(const char* name, bool wanted) {
+    ImGuiID fade = ImHashStr(name, 0, ImHashStr("dialog-fade"));
+    if (wanted && !ImGui::IsPopupOpen(name)) {
+        ImGui::OpenPopup(name);
+        ui::set_value(fade, 0.0f);
+    }
+    if (!ImGui::IsPopupOpen(name)) {
+        return false;
+    }
+    float shown = ui::ease_out(ui::animate(fade, 1.0f, 14.0f));
+    ImVec2 center = ImGui::GetMainViewport()->GetCenter();
+    ImGui::SetNextWindowPos(ImVec2(center.x, center.y + px(14) * (1.0f - shown)), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+    ImGui::SetNextWindowSize(ImVec2(px(440), 0));
+    ImVec4 dim = ImGui::GetStyleColorVec4(ImGuiCol_ModalWindowDimBg);
+    dim.w *= shown;
+    ImGui::PushStyleColor(ImGuiCol_ModalWindowDimBg, dim);
+    ImGui::PushStyleVar(ImGuiStyleVar_Alpha, std::max(0.01f, shown));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(px(24), px(22)));
+    ImGui::PushStyleVar(ImGuiStyleVar_PopupRounding, px(16));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, px(16));
+    if (ImGui::BeginPopupModal(name, nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings)) {
+        return true;
+    }
+    ImGui::PopStyleVar(4);
+    ImGui::PopStyleColor();
+    return false;
+}
+
+void end_dialog() {
+    ImGui::EndPopup();
+    ImGui::PopStyleVar(4);
+    ImGui::PopStyleColor();
+}
+
+int dialog_buttons(const char* cancel, const char* confirm, Kind kind) {
+    float inner = px(440) - px(48);
+    ImVec2 at = ImGui::GetCursorScreenPos();
+    int choice = 0;
+    ImGui::SetCursorScreenPos(ImVec2(at.x + inner - px(110) - px(10) - px(110), at.y));
+    if (ui::button(cancel, Kind::Ghost, 110.0f) || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+        choice = 1;
+    }
+    ImGui::SetCursorScreenPos(ImVec2(at.x + inner - px(110), at.y));
+    if (ui::button(confirm, kind, 110.0f)) {
+        choice = 2;
+    }
+    return choice;
+}
+
+bool discard(const std::filesystem::path& path) {
+#ifdef _WIN32
+    std::wstring list = std::filesystem::absolute(path).make_preferred().wstring();
+    list.push_back(L'\0');
+    SHFILEOPSTRUCTW operation{};
+    operation.wFunc = FO_DELETE;
+    operation.pFrom = list.c_str();
+    operation.fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI;
+    return SHFileOperationW(&operation) == 0 && !operation.fAnyOperationsAborted;
+#else
+    std::error_code error;
+    return std::filesystem::remove_all(path, error) > 0 && !error;
+#endif
+}
+
 }
 
 void App::sidebar(float height) {
@@ -807,10 +917,12 @@ void App::sidebar(float height) {
     const char* names[] = {t.game, t.settings, t.saves, t.controls, t.page_textures, wp::ui::label("mii.title"), t.page_captures, t.page_system, t.licenses};
     float top = px(100);
     float step = px(36) + px(2);
-    ImGuiID indicator = ImHashStr("nav-indicator");
-    float at = ui::animate(indicator, static_cast<float>(page_), 18.0f);
-    ImVec2 pill = origin + ImVec2(px(20), top + at * step);
-    ImGui::GetWindowDrawList()->AddRectFilled(pill, pill + ImVec2(px(inner), px(36)), p.control_hover, px(10));
+    float target = static_cast<float>(page_);
+    float lead = ui::animate(ImHashStr("nav-lead"), target, 28.0f);
+    float trail = ui::animate(ImHashStr("nav-trail"), target, 13.0f);
+    ImVec2 pill = origin + ImVec2(px(20), top + std::min(lead, trail) * step);
+    ImVec2 pill_end = origin + ImVec2(px(20) + px(inner), top + std::max(lead, trail) * step + px(36));
+    ImGui::GetWindowDrawList()->AddRectFilled(pill, pill_end, p.control_hover, px(10));
     for (int i = 0; i < static_cast<int>(Page::Count); i++) {
         ImGui::SetCursorScreenPos(origin + ImVec2(px(20), top + step * static_cast<float>(i)));
         ImGui::PushID(i);
@@ -834,7 +946,7 @@ void App::page(float width, float height) {
                    page_ == Page::System;
     ImGui::BeginChild(static_cast<int>(page_) + 100, ImVec2(width, height), ImGuiChildFlags_AlwaysUseWindowPadding,
                       scrolls ? ImGuiWindowFlags_None : ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
-    float content = std::min(width - px(kPagePaddingX) * 2, px(kContentMaxWidth));
+    float content = std::min(width - px(kPagePaddingX) * 2, px(page_ == Page::Controls ? kControlsMaxWidth : kContentMaxWidth));
     float available = height - px(kPagePaddingTop) - px(32);
     switch (page_) {
     case Page::Game:
@@ -1286,38 +1398,45 @@ void App::repair() {
 void App::repair_modal() {
     const ui::Palette& p = ui::palette();
     const Texts& t = texts();
-    if (repair_confirm_ && !ImGui::IsPopupOpen("repair")) {
-        ImGui::OpenPopup("repair");
-    }
-    ImGuiViewport* viewport = ImGui::GetMainViewport();
-    ImGui::SetNextWindowPos(viewport->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(px(440), 0));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(px(24), px(22)));
-    ImGui::PushStyleVar(ImGuiStyleVar_PopupRounding, px(16));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, px(16));
-    if (ImGui::BeginPopupModal("repair", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings)) {
+    if (begin_dialog("repair", repair_confirm_)) {
         float inner = px(440) - px(48);
         int jobs = compile_jobs();
         std::string minutes = std::to_string(std::max(5, (120 + jobs - 1) / std::max(jobs, 1)));
         ui::text(t.repair_title, Font::Semibold, 17.0f, p.text);
         ui::gap(8);
-        ui::text(format(t.repair_question, minutes).c_str(), Font::Regular, ui::size::kBody, p.secondary, inner);
-        ui::gap(24);
-        ImVec2 at = ImGui::GetCursorScreenPos();
-        ImGui::SetCursorScreenPos(ImVec2(at.x + inner - px(110) - px(10) - px(110), at.y));
-        if (ui::button(t.cancel, Kind::Ghost, 110.0f)) {
+        ui::text(t.repair_question, Font::Regular, ui::size::kBody, p.secondary, inner);
+        ui::gap(16);
+        std::string time = format(t.repair_time, minutes);
+        const char* facts[] = {time.c_str(), t.repair_keeps, t.repair_playable};
+        ImVec2 start = ImGui::GetCursorScreenPos();
+        ImDrawList* list = ImGui::GetWindowDrawList();
+        ImVec2 sizes[3];
+        float height = px(14);
+        for (int i = 0; i < 3; i++) {
+            sizes[i] = ui::text_size(facts[i], Font::Regular, ui::size::kDetail, inner - px(52));
+            height += sizes[i].y + px(14);
+        }
+        list->AddRectFilled(start, start + ImVec2(inner, height), p.control, px(10));
+        float y = start.y + px(14);
+        for (int i = 0; i < 3; i++) {
+            list->AddCircleFilled(ImVec2(start.x + px(18), y + px(8)), px(3), p.accent);
+            ImGui::SetCursorScreenPos(ImVec2(start.x + px(34), y));
+            ui::text(facts[i], Font::Regular, ui::size::kDetail, p.text, inner - px(52));
+            y += sizes[i].y + px(14);
+        }
+        ImGui::SetCursorScreenPos(start);
+        ImGui::Dummy(ImVec2(inner, height));
+        ui::gap(22);
+        int choice = dialog_buttons(t.cancel, t.repair, Kind::Primary);
+        if (choice != 0) {
             repair_confirm_ = false;
             ImGui::CloseCurrentPopup();
         }
-        ImGui::SetCursorScreenPos(ImVec2(at.x + inner - px(110), at.y));
-        if (ui::button(t.repair, Kind::Primary, 110.0f)) {
-            repair_confirm_ = false;
-            ImGui::CloseCurrentPopup();
+        end_dialog();
+        if (choice == 2) {
             repair();
         }
-        ImGui::EndPopup();
     }
-    ImGui::PopStyleVar(3);
 }
 
 void App::refresh_backups() {
@@ -1358,11 +1477,15 @@ void App::saves_page(float width) {
         }
         ImGui::PushID(static_cast<int>(i));
         std::string date = backup_date(backups_[i].name);
-        row(width, date.c_str(), backup_sizes_[i].c_str(), 110.0f, 36.0f, [&] {
+        row(width, date.c_str(), backup_sizes_[i].c_str(), 154.0f, 36.0f, [&] {
+            TrashIcon icon = trash_icon(SDL_GetRenderer(window_), static_cast<int>(px(20)));
+            auto texture = [](SDL_Texture* value) { return ImTextureRef(static_cast<ImTextureID>(reinterpret_cast<intptr_t>(value))); };
+            if (icon.lid && icon.body && ui::trash_button("delete", texture(icon.lid), texture(icon.body))) {
+                delete_index_ = static_cast<int>(i);
+            }
+            ImGui::SameLine(0.0f, px(8));
             if (ui::button(t.restore, Kind::Secondary, 110.0f)) {
                 restore_index_ = static_cast<int>(i);
-                ImGui::OpenPopup("restore");
-                ui::set_value(ImHashStr("restore-fade"), 0.0f);
             }
         });
         ImGui::PopID();
@@ -1377,17 +1500,7 @@ void App::saves_page(float width) {
 void App::restore_modal() {
     const ui::Palette& p = ui::palette();
     const Texts& t = texts();
-    if (restore_index_ >= 0 && !ImGui::IsPopupOpen("restore")) {
-        ImGui::OpenPopup("restore");
-    }
-    ImGuiViewport* viewport = ImGui::GetMainViewport();
-    ImGui::SetNextWindowPos(viewport->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(px(440), 0));
-    float shown = ui::ease_out(ui::animate(ImHashStr("restore-fade"), 1.0f, 16.0f));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(px(24), px(22)));
-    ImGui::PushStyleVar(ImGuiStyleVar_PopupRounding, px(16));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, px(16));
-    if (ImGui::BeginPopupModal("restore", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings)) {
+    if (begin_dialog("restore", restore_index_ >= 0)) {
         if (restore_index_ < 0 || restore_index_ >= static_cast<int>(backups_.size())) {
             restore_index_ = -1;
             ImGui::CloseCurrentPopup();
@@ -1399,14 +1512,12 @@ void App::restore_modal() {
             ui::gap(8);
             ui::text(format(t.restore_question, date).c_str(), Font::Regular, ui::size::kBody, p.secondary, inner);
             ui::gap(24);
-            ImVec2 at = ImGui::GetCursorScreenPos();
-            ImGui::SetCursorScreenPos(ImVec2(at.x + inner - px(110) - px(10) - px(110), at.y));
-            if (ui::button(t.cancel, Kind::Ghost, 110.0f)) {
+            int choice = dialog_buttons(t.cancel, t.restore, Kind::Primary);
+            if (choice == 1) {
                 restore_index_ = -1;
                 ImGui::CloseCurrentPopup();
             }
-            ImGui::SetCursorScreenPos(ImVec2(at.x + inner - px(110), at.y));
-            if (ui::button(t.restore, Kind::Primary, 110.0f)) {
+            if (choice == 2) {
                 int keep = std::atoi(value("saves.backups").c_str());
                 wp::saves::Outcome outcome = wp::saves::restore(project_.nand_folder(), project_.backups_folder(), backup, keep, std::time(nullptr));
                 switch (outcome.result) {
@@ -1425,61 +1536,60 @@ void App::restore_modal() {
                 ImGui::CloseCurrentPopup();
             }
         }
-        if (shown < 1.0f) {
-            ImGuiWindow* modal = ImGui::GetCurrentWindow();
-            modal->DrawList->AddRectFilled(modal->Pos, modal->Pos + modal->Size, ui::fade(ImGui::GetColorU32(ImGuiCol_PopupBg), 1.0f - shown), px(16));
-        }
-        ImGui::EndPopup();
+        end_dialog();
     }
-    ImGui::PopStyleVar(3);
+}
+
+void App::delete_modal() {
+    const ui::Palette& p = ui::palette();
+    const Texts& t = texts();
+    if (begin_dialog("delete_backup", delete_index_ >= 0)) {
+        if (delete_index_ < 0 || delete_index_ >= static_cast<int>(backups_.size())) {
+            delete_index_ = -1;
+            ImGui::CloseCurrentPopup();
+        } else {
+            const wp::saves::Backup backup = backups_[static_cast<size_t>(delete_index_)];
+            std::string date = backup_date(backup.name);
+#ifdef _WIN32
+            const char* question = t.saves_delete_question;
+#else
+            const char* question = t.saves_delete_permanent;
+#endif
+            ui::text(t.saves_delete_title, Font::Semibold, 17.0f, p.text);
+            ui::gap(8);
+            ui::text(format(question, date).c_str(), Font::Regular, ui::size::kBody, p.secondary, px(440) - px(48));
+            ui::gap(24);
+            int choice = dialog_buttons(t.cancel, t.saves_delete, Kind::Accent);
+            if (choice == 2) {
+                saves_message_ = format(discard(backup.path) ? t.saves_deleted : t.saves_delete_failed, date);
+                refresh_backups();
+            }
+            if (choice != 0) {
+                delete_index_ = -1;
+                ImGui::CloseCurrentPopup();
+            }
+        }
+        end_dialog();
+    }
 }
 
 void App::controls_page(float width) {
     const Texts& t = texts();
     ImVec2 top = ImGui::GetCursorScreenPos();
-    heading(t.controls, t.controls_intro, width - px(180));
+    heading(t.controls, t.bindings_summary, width - px(180));
     ImVec2 after = ImGui::GetCursorScreenPos();
     ImGui::SetCursorScreenPos(ImVec2(top.x + width - px(170), top.y));
     if (ui::button(t.controls_reset, Kind::Secondary, 170.0f)) {
-        stop_capture();
-        for (size_t i = 0; i < wp::keymap::kActionCount; i++) {
-            store(wp::keymap::setting_key(i), wp::keymap::action(i).defaults);
-        }
+        reset_bindings();
     }
     ImGui::SetCursorScreenPos(after);
-    tester_section(width);
-    pad_view_section(width);
-    gamepads_section(width);
-    pad_map_section(width);
-    wiimotes_section(width);
-    Card card(width);
-    for (size_t i = 0; i < wp::keymap::kActionCount; i++) {
-        if (i > 0) {
-            inset_separator(width);
-        }
-        const wp::keymap::ActionInfo& info = wp::keymap::action(i);
-        std::string key = wp::keymap::setting_key(i);
-        bool capturing = capturing_ == static_cast<int>(i);
-        std::string shown = capturing ? (capture_reserved_ ? t.keys_reserved : t.keys_press) : shown_keys(value(key));
-        ImGui::PushID(static_cast<int>(i));
-        row(width, action_name(info.name), action_detail(info.name), 290.0f + 8.0f + 76.0f, 34.0f, [&] {
-            ImRect rect;
-            if (ui::key_chip("chip", shown.c_str(), capturing, 290.0f, rect)) {
-                capturing_ = static_cast<int>(i);
-                capture_reserved_ = false;
-            }
-            if (capturing) {
-                capture_rect_ = rect;
-            }
-            ImGui::SameLine(0, px(8));
-            if (ui::button(t.keys_clear, Kind::Ghost, 76.0f, true, 34.0f)) {
-                stop_capture();
-                store(key, "");
-            }
-        });
-        ImGui::PopID();
+    bindings_section(width);
+    if (bindings_device_ == 1) {
+        other_keys_section(width);
     }
-    card.end();
+    gamepads_section(width);
+    tester_section(width);
+    wiimotes_section(width);
 }
 
 namespace {
@@ -1680,6 +1790,8 @@ void App::versions_section(float width) {
     std::string active = project_.disc_id();
     std::string active_label = active + "  ·  " + region_name(active);
     row(width, active_label.c_str(), t.versions_detail, 110.0f, 20.0f, [&] {
+        ImVec2 size = ui::text_size(t.version_active, Font::Semibold, ui::size::kDetail, px(110));
+        ImGui::SetCursorScreenPos(ImGui::GetCursorScreenPos() + ImVec2(std::round((px(110) - size.x) * 0.5f), std::round((px(20) - size.y) * 0.5f)));
         ui::text(t.version_active, Font::Semibold, ui::size::kDetail, p.secondary);
     });
     for (const std::string& id : project_.stored_versions()) {
@@ -1747,7 +1859,7 @@ void App::gamepads_section(float width) {
         std::string player = std::string(wp::ui::label("pad.player")) + " " + std::to_string(slot);
         std::string choice = !used ? std::string() : wanted > 0 ? player : std::string(wp::ui::label("pad.player_auto")) + (slot > 0 ? " (" + std::to_string(slot) + ")" : std::string());
         ImGui::PushID(i);
-        row(width, name ? name : "?", wp::ui::label("pad.use"), 204.0f, 24.0f, [&] {
+        row(width, name ? name : "?", wp::ui::label("pad.use"), 204.0f, 36.0f, [&] {
             if (used) {
                 if (ui::button(choice.c_str(), Kind::Secondary, 150.0f, true)) {
                     store("input.gamepad_players", wp::padmap::assign(players, key, wanted >= 4 ? 0 : wanted + 1));
@@ -1756,6 +1868,7 @@ void App::gamepads_section(float width) {
                 ImGui::Dummy(ImVec2(px(150), 1.0f));
             }
             ImGui::SameLine(0.0f, px(12));
+            ImGui::SetCursorScreenPos(ImGui::GetCursorScreenPos() + ImVec2(0, px(6)));
             if (ui::toggle("use", used)) {
                 store("input.ignored_gamepads", wp::padmap::toggled(ignored, key));
             }
@@ -1873,6 +1986,7 @@ std::string App::report_text() {
         out << line.first << ": " << line.second << "\n";
     }
     out << "\n--- settings ---\n" << tail_of(project_.game_folder() / "settings.ini", 400);
+    out << "\n--- first errors of the last install ---\n" << first_errors_of(project_.root / "build" / "install.log");
     out << "\n--- last install (end) ---\n" << tail_of(project_.root / "build" / "install.log", 200);
     out << "\n--- last game session (end) ---\n" << tail_of(project_.root / "logs" / "game.log", 400);
     std::string text = out.str();
@@ -2069,10 +2183,11 @@ void App::textures_page(float width) {
         ui::text(t.textures_off, Font::Regular, ui::size::kDetail, p.secondary, width);
         ui::gap(14);
     }
-    Card card(width);
     if (packs_.empty()) {
-        row(width, t.textures_empty, "", 0.0f, 0.0f, [] {});
+        empty_card(width, t.textures_empty);
+        return;
     }
+    Card card(width);
     for (size_t i = 0; i < packs_.size(); i++) {
         if (i > 0) {
             inset_separator(width);
@@ -2320,13 +2435,14 @@ void App::finish_install() {
         show_details_ = outcome_ == Outcome::Failure;
         result_ = outcome_ == Outcome::Cancelled ? t.build_cancelled : t.build_failed;
     }
+    std::error_code log_error;
+    std::filesystem::create_directories(project_.root / "build", log_error);
+    std::ofstream file(project_.root / "build" / "install.log", std::ios::binary | std::ios::trunc);
+    for (const std::string& line : log_) {
+        file << line << '\n';
+    }
+    file.close();
     if (install_mode_) {
-        std::error_code error;
-        std::filesystem::create_directories(project_.root / "build", error);
-        std::ofstream file(project_.root / "build" / "install.log", std::ios::binary | std::ios::trunc);
-        for (const std::string& line : log_) {
-            file << line << '\n';
-        }
         quit_ = true;
         exit_code_ = outcome_ == Outcome::Success ? 0 : 1;
     }

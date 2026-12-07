@@ -10,7 +10,15 @@
 
 namespace wp::options {
 
-enum class Action { Up, Down, Previous, Next, Close };
+enum class Action { Up, Down, Previous, Next, Close, PreviousPage, NextPage };
+
+struct Page {
+    const char* label = "";
+    size_t first = 0;
+    size_t count = 0;
+};
+
+std::vector<Page> pages();
 
 struct HintRow {
     std::string name;
@@ -28,7 +36,7 @@ private:
     bool after_minigame_ = false;
 };
 
-enum class Part { None, Label, Previous, Value, Next, Close };
+enum class Part { None, Label, Previous, Value, Next, Close, Tab };
 
 struct Hover {
     int row = -1;
@@ -58,6 +66,7 @@ public:
     void set_open(bool open);
     size_t selection() const { return selection_; }
     void select(size_t index);
+    size_t page() const;
     std::vector<Row> rows() const;
     std::string handle(Action action);
     const Hover& hover() const { return hover_; }
@@ -67,6 +76,27 @@ private:
     bool open_ = false;
     size_t selection_ = 0;
     Hover hover_;
+};
+
+struct Motion {
+    float row = 0.0f;
+    float page = 0.0f;
+    float entrance = 1.0f;
+    std::vector<float> knobs;
+};
+
+class Animator {
+public:
+    const Motion& update(const Menu& menu, int64_t now);
+    bool moving() const { return moving_; }
+    void reset() { started_ = false; moving_ = false; }
+
+private:
+    Motion motion_;
+    size_t page_ = 0;
+    int64_t last_ = 0;
+    bool started_ = false;
+    bool moving_ = false;
 };
 
 class Repeat {
@@ -90,6 +120,7 @@ struct Layout {
     int title_height = 0;
     int row_height = 0;
     int footer_height = 0;
+    int rail_width = 0;
     size_t rows = 0;
 };
 
@@ -105,6 +136,7 @@ Rect place(int client_width, int client_height, int width, int height);
 int row_at(const Layout& layout, const Rect& placed, int x, int y);
 Rect control_rect(const Layout& layout, size_t row);
 Rect close_rect(const Layout& layout);
+Rect tab_rect(const Layout& layout, size_t tab);
 Hover hit_test(const Layout& layout, const Rect& placed, int x, int y);
 
 struct Image {
@@ -113,7 +145,17 @@ struct Image {
     uint32_t height = 0;
 };
 
-void show_overlay(Image image);
+struct Presentation {
+    float opacity = 0.0f;
+    float dim = 0.0f;
+    float rise = 0.0f;
+};
+
+float transition(float from, bool visible, int64_t elapsed_ms);
+Presentation presentation(bool modal, float progress);
+Presentation current_presentation();
+
+void show_overlay(Image image, bool modal = false);
 void hide_overlay();
 bool take_overlay(uint64_t& version, Image& image, bool& visible);
 

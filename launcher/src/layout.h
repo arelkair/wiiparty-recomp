@@ -55,6 +55,14 @@ inline void row(float width, const char* label, const char* detail, float contro
     ImGui::Dummy(ImVec2(width, 0));
 }
 
+inline void empty_card(float width, const char* message) {
+    Card card(width);
+    ImGui::SetCursorScreenPos(ImGui::GetCursorScreenPos() + ImVec2(px(18), px(18)));
+    ui::text(message, Font::Regular, ui::size::kBody, ui::palette().secondary, width - px(36));
+    ui::gap(18);
+    card.end();
+}
+
 inline void inset_separator(float width) {
     ImVec2 at = ImGui::GetCursorScreenPos();
     float thickness = std::max(1.0f, std::floor(ui::scale()));

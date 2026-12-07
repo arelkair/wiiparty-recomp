@@ -19,7 +19,7 @@ namespace {
 
 constexpr Palette kLight = {
     IM_COL32(255, 255, 255, 255), IM_COL32(245, 245, 247, 255), IM_COL32(245, 245, 247, 255), IM_COL32(29, 29, 31, 255),
-    IM_COL32(110, 110, 115, 255), IM_COL32(174, 174, 178, 255), IM_COL32(229, 229, 234, 255), IM_COL32(237, 237, 240, 255),
+    IM_COL32(110, 110, 115, 255), IM_COL32(117, 117, 122, 255), IM_COL32(229, 229, 234, 255), IM_COL32(237, 237, 240, 255),
     IM_COL32(227, 227, 232, 255), IM_COL32(214, 214, 220, 255), IM_COL32(29, 29, 31, 255),    IM_COL32(58, 58, 60, 255),
     IM_COL32(255, 255, 255, 255), IM_COL32(224, 40, 125, 255),  IM_COL32(224, 40, 125, 36),   IM_COL32(215, 0, 21, 255),
     IM_COL32(36, 138, 61, 255),   IM_COL32(0, 0, 0, 72),
@@ -27,7 +27,7 @@ constexpr Palette kLight = {
 
 constexpr Palette kDark = {
     IM_COL32(18, 18, 20, 255),    IM_COL32(26, 26, 29, 255),    IM_COL32(28, 28, 31, 255),    IM_COL32(245, 245, 247, 255),
-    IM_COL32(161, 161, 166, 255), IM_COL32(99, 99, 102, 255),   IM_COL32(44, 44, 48, 255),    IM_COL32(38, 38, 42, 255),
+    IM_COL32(161, 161, 166, 255), IM_COL32(134, 134, 140, 255),   IM_COL32(44, 44, 48, 255),    IM_COL32(38, 38, 42, 255),
     IM_COL32(48, 48, 53, 255),    IM_COL32(58, 58, 64, 255),    IM_COL32(245, 245, 247, 255), IM_COL32(255, 255, 255, 255),
     IM_COL32(18, 18, 20, 255),    IM_COL32(255, 79, 154, 255),  IM_COL32(255, 79, 154, 40),   IM_COL32(255, 69, 58, 255),
     IM_COL32(48, 209, 88, 255),   IM_COL32(0, 0, 0, 128),
@@ -326,6 +326,10 @@ bool button(const char* label, Kind kind, float width, bool enabled, float heigh
     case Kind::Ghost:
         fill = fade(p.control, hover);
         break;
+    case Kind::Accent:
+        fill = mix(p.accent, p.text, 0.14f * hover);
+        ink = p.primary_text;
+        break;
     }
     float alpha = enabled ? 1.0f : 0.4f;
     ImRect shown = pressed_rect(rect, press);
@@ -333,6 +337,26 @@ bool button(const char* label, Kind kind, float width, bool enabled, float heigh
     ImVec2 at(std::round(rect.Min.x + (box.x - label_size.x) * 0.5f), std::round(rect.Min.y + (box.y - label_size.y) * 0.5f));
     window->DrawList->AddText(at, fade(ink, alpha), label, end);
     pop_font();
+    return pressed;
+}
+
+bool trash_button(const char* id_text, ImTextureRef lid, ImTextureRef body) {
+    ImGuiWindow* window = ImGui::GetCurrentWindow();
+    ImGuiID id = window->GetID(id_text);
+    ImVec2 box(px(36), px(36));
+    ImRect rect(window->DC.CursorPos, window->DC.CursorPos + box);
+    bool hovered = false;
+    bool held = false;
+    bool pressed = behavior(rect, id, true, hovered, held);
+    const Palette& p = palette();
+    float hover = animate(id + 1, hovered ? 1.0f : 0.0f, 22.0f);
+    float press = animate(id + 2, held ? 1.0f : 0.0f, 30.0f);
+    ImU32 ink = mix(p.accent, p.text, hover * 0.3f);
+    float side = px(20);
+    ImVec2 at(std::round(rect.Min.x + (box.x - side) * 0.5f), std::round(rect.Min.y + (box.y - side) * 0.5f + px(1) * press));
+    float lift = px(1.5f) * ease_out(hover) * (1.0f - press);
+    window->DrawList->AddImage(body, at, at + ImVec2(side, side), ImVec2(0, 0), ImVec2(1, 1), ink);
+    window->DrawList->AddImage(lid, at - ImVec2(0, lift), at + ImVec2(side, side - lift), ImVec2(0, 0), ImVec2(1, 1), ink);
     return pressed;
 }
 
@@ -370,7 +394,7 @@ void chevron(ImVec2 center, float value, ImU32 ink, bool down) {
     }
 }
 
-bool dropdown(const char* id_text, const std::vector<std::string>& labels, int& index, float width) {
+bool dropdown(const char* id_text, const std::vector<std::string>& labels, int& index, float width, const char* shown_value) {
     ImGuiWindow* window = ImGui::GetCurrentWindow();
     ImGuiID id = window->GetID(id_text);
     ImVec2 box(px(width), px(36));
@@ -386,7 +410,8 @@ bool dropdown(const char* id_text, const std::vector<std::string>& labels, int& 
     push_font(Font::Regular, size::kBody);
     const char* current = index >= 0 && index < static_cast<int>(labels.size()) ? labels[static_cast<size_t>(index)].c_str() : "";
     float line = ImGui::GetFontSize();
-    window->DrawList->AddText(ImVec2(rect.Min.x + px(14), std::round(rect.Min.y + (box.y - line) * 0.5f)), p.text, current);
+    ImVec4 clip(rect.Min.x, rect.Min.y, rect.Max.x - px(30), rect.Max.y);
+    window->DrawList->AddText(nullptr, 0.0f, ImVec2(rect.Min.x + px(14), std::round(rect.Min.y + (box.y - line) * 0.5f)), p.text, shown_value ? shown_value : current, nullptr, 0.0f, &clip);
     pop_font();
     chevron(ImVec2(rect.Max.x - px(18), rect.Min.y + box.y * 0.5f), px(8), p.secondary, true);
     if (pressed) {
@@ -394,14 +419,18 @@ bool dropdown(const char* id_text, const std::vector<std::string>& labels, int& 
         g_values[popup + 1] = 0.0f;
     }
     bool changed = false;
-    ImGui::SetNextWindowPos(ImVec2(rect.Min.x, rect.Max.y + px(6)));
-    ImGui::SetNextWindowSizeConstraints(ImVec2(box.x, 0), ImVec2(box.x, px(320)));
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    float menu = std::max(box.x, px(260));
+    float left = std::min(rect.Min.x, viewport->Pos.x + viewport->Size.x - menu - px(8));
+    bool upward = rect.Max.y + px(326) > viewport->Pos.y + viewport->Size.y && rect.Min.y - viewport->Pos.y > viewport->Size.y * 0.5f;
+    ImGui::SetNextWindowPos(ImVec2(left, upward ? rect.Min.y - px(6) : rect.Max.y + px(6)), ImGuiCond_Always, ImVec2(0, upward ? 1.0f : 0.0f));
+    ImGui::SetNextWindowSizeConstraints(ImVec2(menu, 0), ImVec2(menu, px(320)));
     float shown = ease_out(animate(popup + 1, 1.0f, 20.0f));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(px(6), px(6)));
     if (ImGui::BeginPopupEx(popup, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoMove)) {
         for (size_t i = 0; i < labels.size(); i++) {
             ImGui::PushID(static_cast<int>(i));
-            if (list_item(labels[i].c_str(), static_cast<int>(i) == index, box.x - px(12))) {
+            if (list_item(labels[i].c_str(), static_cast<int>(i) == index, menu - px(12))) {
                 index = static_cast<int>(i);
                 changed = true;
                 ImGui::CloseCurrentPopup();
@@ -419,6 +448,53 @@ bool dropdown(const char* id_text, const std::vector<std::string>& labels, int& 
     return changed;
 }
 
+float segmented_width(const std::vector<const char*>& labels) {
+    float total = px(6);
+    for (const char* label : labels) {
+        total += text_size(label, Font::Semibold, size::kDetail + 0.5f).x + px(28);
+    }
+    return total;
+}
+
+bool segmented(const char* id_text, const std::vector<const char*>& labels, int& index) {
+    ImGuiWindow* window = ImGui::GetCurrentWindow();
+    ImGuiID id = window->GetID(id_text);
+    const Palette& p = palette();
+    ImVec2 start = window->DC.CursorPos;
+    ImVec2 box(segmented_width(labels), px(34));
+    window->DrawList->AddRectFilled(start, start + box, p.control, px(10));
+    std::vector<ImRect> cells;
+    float x = start.x + px(3);
+    for (const char* label : labels) {
+        float cell = text_size(label, Font::Semibold, size::kDetail + 0.5f).x + px(28);
+        cells.push_back(ImRect(ImVec2(x, start.y + px(3)), ImVec2(x + cell, start.y + box.y - px(3))));
+        x += cell;
+    }
+    const ImRect& active = cells[static_cast<size_t>(index)];
+    float from = animate(id + 1, active.Min.x - start.x, 22.0f);
+    float to = animate(id + 2, active.Max.x - start.x, 22.0f);
+    window->DrawList->AddRectFilled(ImVec2(start.x + from, active.Min.y), ImVec2(start.x + to, active.Max.y), p.control_active, px(8));
+    bool changed = false;
+    for (size_t i = 0; i < labels.size(); i++) {
+        bool hovered = false;
+        bool held = false;
+        ImGuiID cell_id = id + 10 + static_cast<ImGuiID>(i);
+        if (behavior(cells[i], cell_id, true, hovered, held) && index != static_cast<int>(i)) {
+            index = static_cast<int>(i);
+            changed = true;
+        }
+        float lit = animate(cell_id + 100, hovered || index == static_cast<int>(i) ? 1.0f : 0.0f, 22.0f);
+        push_font(Font::Semibold, size::kDetail + 0.5f);
+        ImVec2 size = ImGui::CalcTextSize(labels[i]);
+        ImVec2 centre = cells[i].GetCenter();
+        window->DrawList->AddText(ImVec2(std::round(centre.x - size.x * 0.5f), std::round(centre.y - size.y * 0.5f)), mix(p.secondary, p.text, lit), labels[i]);
+        pop_font();
+    }
+    window->DC.CursorPos = start;
+    ImGui::Dummy(box);
+    return changed;
+}
+
 bool nav_item(const char* label, bool active, float width) {
     ImGuiWindow* window = ImGui::GetCurrentWindow();
     ImGuiID id = window->GetID(label);
@@ -428,12 +504,15 @@ bool nav_item(const char* label, bool active, float width) {
     bool held = false;
     bool pressed = behavior(rect, id, true, hovered, held);
     const Palette& p = palette();
-    float hover = animate(id + 1, hovered && !active ? 1.0f : 0.0f, 22.0f);
+    float hover = animate(id + 1, hovered && !active ? 1.0f : 0.0f, 20.0f);
     float on = animate(id + 2, active ? 1.0f : 0.0f, 18.0f);
-    window->DrawList->AddRectFilled(rect.Min, rect.Max, fade(p.control, hover * 0.6f), px(10));
+    float press = animate(id + 3, held ? 1.0f : 0.0f, 34.0f);
+    ImRect shown = pressed_rect(rect, press * 2.0f);
+    window->DrawList->AddRectFilled(shown.Min, shown.Max, fade(p.control, hover * 0.75f), px(10));
     push_font(on > 0.5f ? Font::Semibold : Font::Regular, size::kBody);
     float line = ImGui::GetFontSize();
-    window->DrawList->AddText(ImVec2(rect.Min.x + px(14), std::round(rect.Min.y + (box.y - line) * 0.5f)), mix(p.secondary, p.text, on), label);
+    float nudge = px(4) * ease_out(hover) + px(2) * on;
+    window->DrawList->AddText(ImVec2(rect.Min.x + px(14) + nudge, std::round(rect.Min.y + (box.y - line) * 0.5f)), mix(p.secondary, p.text, std::max(on, hover)), label);
     pop_font();
     return pressed;
 }

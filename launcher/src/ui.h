@@ -29,7 +29,7 @@ struct Palette {
     ImU32 overlay;
 };
 
-enum class Kind { Primary, Secondary, Ghost };
+enum class Kind { Primary, Secondary, Ghost, Accent };
 enum class Font { Regular, Semibold };
 
 namespace size {
@@ -67,7 +67,10 @@ void gap(float value);
 
 bool button(const char* label, Kind kind, float width = 0.0f, bool enabled = true, float height = 36.0f);
 bool toggle(const char* id, bool value);
-bool dropdown(const char* id, const std::vector<std::string>& labels, int& index, float width);
+bool trash_button(const char* id, ImTextureRef lid, ImTextureRef body);
+bool dropdown(const char* id, const std::vector<std::string>& labels, int& index, float width, const char* shown = nullptr);
+float segmented_width(const std::vector<const char*>& labels);
+bool segmented(const char* id, const std::vector<const char*>& labels, int& index);
 bool nav_item(const char* label, bool active, float width);
 bool list_item(const char* label, bool active, float width);
 bool key_chip(const char* id, const char* label, bool capturing, float width, ImRect& rect);

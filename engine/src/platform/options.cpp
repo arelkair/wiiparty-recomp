@@ -1,6 +1,8 @@
 #include "wp/options.h"
 
 #include <algorithm>
+#include <chrono>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <initializer_list>
@@ -44,7 +46,37 @@ bool enabled_text(const std::string& value) {
 std::mutex g_overlay_mutex;
 Image g_overlay;
 bool g_overlay_visible = false;
+bool g_overlay_modal = false;
 uint64_t g_overlay_version = 0;
+float g_overlay_from = 0.0f;
+int64_t g_overlay_changed = 0;
+
+constexpr float kOpenMs = 170.0f;
+constexpr float kCloseMs = 120.0f;
+constexpr float kDim = 0.52f;
+constexpr float kRise = 0.03f;
+constexpr size_t kPageCount = 4;
+
+int64_t clock_ms() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+float progress_locked(int64_t now) {
+    return transition(g_overlay_from, g_overlay_visible, now - g_overlay_changed);
+}
+
+const char* page_label(const std::string& key) {
+    if (key.rfind("video.", 0) == 0) {
+        return "menu.video";
+    }
+    if (key.rfind("input.", 0) == 0) {
+        return "menu.controls";
+    }
+    if (key.rfind("system.", 0) == 0) {
+        return "menu.system";
+    }
+    return "menu.audio";
+}
 
 }
 
@@ -131,6 +163,29 @@ std::string step_value(const std::string& key, const std::string& value, int ste
     return list[static_cast<size_t>(index)];
 }
 
+std::vector<Page> pages() {
+    std::vector<Page> result;
+    std::vector<std::string> all = settings::keys();
+    for (size_t i = 0; i < all.size(); i++) {
+        const char* label = page_label(all[i]);
+        if (result.empty() || std::strcmp(result.back().label, label) != 0) {
+            result.push_back({label, i, 0});
+        }
+        result.back().count++;
+    }
+    return result;
+}
+
+size_t Menu::page() const {
+    std::vector<Page> list = pages();
+    for (size_t i = 0; i < list.size(); i++) {
+        if (selection_ < list[i].first + list[i].count) {
+            return i;
+        }
+    }
+    return 0;
+}
+
 void Menu::set_open(bool open) {
     open_ = open;
     hover_ = Hover{};
@@ -184,6 +239,13 @@ std::string Menu::handle(Action action) {
     case Action::Close:
         open_ = false;
         return "";
+    case Action::PreviousPage:
+    case Action::NextPage: {
+        std::vector<Page> list = pages();
+        size_t step = action == Action::NextPage ? 1 : list.size() - 1;
+        selection_ = list[(page() + step) % list.size()].first;
+        return "";
+    }
     case Action::Previous:
     case Action::Next: {
         const std::string& key = all[selection_];
@@ -197,6 +259,49 @@ std::string Menu::handle(Action action) {
     }
     }
     return "";
+}
+
+const Motion& Animator::update(const Menu& menu, int64_t now) {
+    std::vector<Row> rows = menu.rows();
+    std::vector<Page> list = pages();
+    size_t page = menu.page();
+    float row = list.empty() ? 0.0f : static_cast<float>(menu.selection() - list[page].first);
+    if (!started_ || motion_.knobs.size() != rows.size()) {
+        motion_ = Motion{};
+        motion_.row = row;
+        motion_.page = static_cast<float>(page);
+        for (const Row& entry : rows) {
+            motion_.knobs.push_back(entry.on ? 1.0f : 0.0f);
+        }
+        started_ = true;
+        moving_ = false;
+        page_ = page;
+        last_ = now;
+        return motion_;
+    }
+    float elapsed = moving_ ? std::clamp(static_cast<float>(now - last_), 0.0f, 50.0f) : 16.0f;
+    last_ = now;
+    moving_ = false;
+    if (page != page_) {
+        page_ = page;
+        motion_.entrance = 0.0f;
+        motion_.row = row;
+    }
+    auto approach = [&](float& value, float target, float rate) {
+        value += (target - value) * (1.0f - std::exp(-rate * elapsed / 1000.0f));
+        if (std::fabs(target - value) < 0.005f) {
+            value = target;
+        } else {
+            moving_ = true;
+        }
+    };
+    approach(motion_.row, row, 28.0f);
+    approach(motion_.page, static_cast<float>(page), 26.0f);
+    approach(motion_.entrance, 1.0f, 20.0f);
+    for (size_t i = 0; i < rows.size(); i++) {
+        approach(motion_.knobs[i], rows[i].on ? 1.0f : 0.0f, 24.0f);
+    }
+    return motion_;
 }
 
 uint32_t Repeat::update(uint32_t held, int64_t now) {
@@ -217,12 +322,13 @@ Layout layout(int client_height, size_t rows) {
     Layout result;
     result.unit = std::clamp(client_height / 40, 14, 40);
     int unit = result.unit;
-    result.padding = unit + unit / 2;
+    result.padding = unit + unit / 4;
     result.title_height = unit * 3;
-    result.row_height = unit * 2;
-    result.footer_height = unit * 2 + unit / 2;
+    result.row_height = unit * 9 / 4;
+    result.footer_height = unit * 5 / 2;
+    result.rail_width = unit * 11;
     result.rows = rows;
-    result.width = unit * 40;
+    result.width = unit * 44;
     result.height = result.padding * 2 + result.title_height + static_cast<int>(rows) * result.row_height + result.footer_height;
     return result;
 }
@@ -247,7 +353,7 @@ int row_at(const Layout& layout, const Rect& placed, int x, int y) {
     int64_t bx = static_cast<int64_t>(x - placed.x) * layout.width / placed.width;
     int64_t by = static_cast<int64_t>(y - placed.y) * layout.height / placed.height;
     int64_t top = layout.padding + layout.title_height;
-    if (x < placed.x || y < placed.y || bx < layout.padding || bx >= layout.width - layout.padding || by < top) {
+    if (x < placed.x || y < placed.y || bx < layout.padding + layout.rail_width || bx >= layout.width - layout.padding || by < top) {
         return -1;
     }
     int64_t index = (by - top) / layout.row_height;
@@ -259,7 +365,7 @@ Rect control_rect(const Layout& layout, size_t row) {
     int unit = layout.unit;
     int rows_top = layout.padding + layout.title_height;
     result.width = unit * 10;
-    result.height = unit * 3 / 2;
+    result.height = unit * 8 / 5;
     result.x = layout.width - layout.padding - unit / 2 - result.width;
     result.y = rows_top + static_cast<int>(row) * layout.row_height + (layout.row_height - result.height) / 2;
     return result;
@@ -275,6 +381,15 @@ Rect close_rect(const Layout& layout) {
     return result;
 }
 
+Rect tab_rect(const Layout& layout, size_t tab) {
+    Rect result;
+    result.x = layout.padding / 2;
+    result.y = layout.padding + layout.title_height + static_cast<int>(tab) * layout.row_height;
+    result.width = layout.rail_width - layout.unit / 2;
+    result.height = layout.row_height;
+    return result;
+}
+
 Hover hit_test(const Layout& layout, const Rect& placed, int x, int y) {
     Hover result;
     if (placed.width <= 0 || placed.height <= 0 || x < placed.x || y < placed.y || x >= placed.x + placed.width || y >= placed.y + placed.height) {
@@ -287,6 +402,14 @@ Hover hit_test(const Layout& layout, const Rect& placed, int x, int y) {
     if (bx >= close.x - margin && bx < close.x + close.width + margin && by >= close.y - margin && by < close.y + close.height + margin) {
         result.part = Part::Close;
         return result;
+    }
+    for (size_t i = 0; i < kPageCount; i++) {
+        Rect tab = tab_rect(layout, i);
+        if (bx >= tab.x && bx < tab.x + tab.width && by >= tab.y && by < tab.y + tab.height) {
+            result.row = static_cast<int>(i);
+            result.part = Part::Tab;
+            return result;
+        }
     }
     int row = row_at(layout, placed, x, y);
     if (row < 0) {
@@ -360,10 +483,37 @@ bool InstructionWatch::update(const std::vector<std::string>& modules, const cha
     return instruction_loaded && !after_minigame_;
 }
 
-void show_overlay(Image image) {
+float transition(float from, bool visible, int64_t elapsed_ms) {
+    float step = static_cast<float>(std::max<int64_t>(elapsed_ms, 0)) / (visible ? kOpenMs : kCloseMs);
+    return std::clamp(visible ? from + step : from - step, 0.0f, 1.0f);
+}
+
+Presentation presentation(bool modal, float progress) {
+    float rest = 1.0f - std::clamp(progress, 0.0f, 1.0f);
+    Presentation result;
+    result.opacity = 1.0f - rest * rest * rest;
+    if (modal) {
+        result.dim = result.opacity * kDim;
+        result.rise = (1.0f - result.opacity) * kRise;
+    }
+    return result;
+}
+
+Presentation current_presentation() {
     std::lock_guard<std::mutex> lock(g_overlay_mutex);
+    return presentation(g_overlay_modal, progress_locked(clock_ms()));
+}
+
+void show_overlay(Image image, bool modal) {
+    std::lock_guard<std::mutex> lock(g_overlay_mutex);
+    if (!g_overlay_visible || g_overlay_modal != modal) {
+        int64_t now = clock_ms();
+        g_overlay_from = g_overlay_modal == modal ? progress_locked(now) : 0.0f;
+        g_overlay_changed = now;
+    }
     g_overlay = std::move(image);
     g_overlay_visible = true;
+    g_overlay_modal = modal;
     g_overlay_version++;
 }
 
@@ -372,6 +522,9 @@ void hide_overlay() {
     if (!g_overlay_visible) {
         return;
     }
+    int64_t now = clock_ms();
+    g_overlay_from = progress_locked(now);
+    g_overlay_changed = now;
     g_overlay_visible = false;
     g_overlay_version++;
 }

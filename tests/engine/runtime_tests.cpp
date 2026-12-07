@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -19,6 +20,7 @@
 #include "monocypher.h"
 #include "wp/cpu.h"
 #include "wp/crypto.h"
+#include "wp/invite.h"
 #include "wp/custom_textures.h"
 #include "wp/frame_input.h"
 #include "wp/function_table.h"
@@ -905,6 +907,53 @@ void test_crypto() {
     CHECK(wp::crypto::open(window_receiver, 0, aad, sizeof aad, packets[60], sizes[60], plain, plain_size));
 }
 
+void test_invite() {
+    wp::invite::Invite invite;
+    invite.address[0] = 203;
+    invite.address[1] = 0;
+    invite.address[2] = 113;
+    invite.address[3] = 7;
+    invite.port = 43210;
+    invite.language = 3;
+    invite.pal60 = 0;
+    for (int i = 0; i < 32; i++) {
+        invite.secret[i] = static_cast<uint8_t>(i * 7 + 1);
+    }
+    std::string code = wp::invite::encode(invite);
+    CHECK(code.compare(0, 5, "WPI1-") == 0);
+    CHECK(code.size() == 4 + 12 * 7);
+    wp::invite::Invite back;
+    CHECK(wp::invite::decode(code, back));
+    CHECK(std::memcmp(back.address, invite.address, 4) == 0 && back.port == 43210 && back.language == 3 && back.pal60 == 0 && std::memcmp(back.secret, invite.secret, 32) == 0);
+    std::string lower = code;
+    for (char& c : lower) {
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    }
+    CHECK(wp::invite::decode("  " + lower + " ", back));
+    std::string joined;
+    for (char c : code) {
+        if (c != '-') {
+            joined += c;
+        }
+    }
+    CHECK(wp::invite::decode(joined, back));
+    CHECK(!wp::invite::decode(code.substr(0, code.size() - 1), back));
+    CHECK(!wp::invite::decode(code + "0", back));
+    CHECK(!wp::invite::decode("", back));
+    CHECK(!wp::invite::decode("WPI2" + code.substr(4), back));
+    for (size_t i = 5; i < code.size(); i++) {
+        if (code[i] == '-') {
+            continue;
+        }
+        std::string damaged = code;
+        damaged[i] = damaged[i] == 'A' ? 'B' : 'A';
+        CHECK(!wp::invite::decode(damaged, back));
+    }
+    wp::invite::Invite other = invite;
+    other.port = 0;
+    CHECK(!wp::invite::decode(wp::invite::encode(other), back));
+}
+
 void test_determinism_judge() {
     const char* reference_text = "wpdet 1\ndisc 3abb734a0fe1322d\nevery 120\nframes 600\nengine test build\n120 aaaaaaaaaaaaaaaa\n240 bbbbbbbbbbbbbbbb\n360 cccccccccccccccc\n";
     DeterminismReference reference;
@@ -1248,6 +1297,33 @@ void test_pad_motion() {
     custom = automatic;
     custom[0] = wp::padmap::kLeftTrigger;
     CHECK(wp::padmap::buttons(pressed, false, custom) == wp::input::kButtonA);
+    pressed = wp::padmap::Pressed{};
+    pressed.held[wp::padmap::kDpadUp] = true;
+    CHECK(wp::padmap::buttons(pressed, false, automatic) == wp::input::kButtonUp);
+    CHECK(wp::padmap::buttons(pressed, true, automatic) == wp::input::kButtonRight);
+    pressed.held[wp::padmap::kLeftShoulder] = true;
+    CHECK(wp::padmap::buttons(pressed, false, automatic) == wp::input::kMotionSwingUp);
+    pressed = wp::padmap::Pressed{};
+    pressed.held[wp::padmap::kLeftStickLeft] = true;
+    CHECK(wp::padmap::buttons(pressed, false, automatic) == wp::input::kButtonLeft);
+    CHECK(wp::padmap::buttons(pressed, true, automatic) == wp::input::kButtonUp);
+    custom = automatic;
+    custom[14] = wp::padmap::kRightStickUp;
+    CHECK(std::string(wp::padmap::action_name(14)) == "up");
+    pressed = wp::padmap::Pressed{};
+    pressed.held[wp::padmap::kRightStickUp] = true;
+    CHECK(wp::padmap::buttons(pressed, false, custom) == wp::input::kButtonUp);
+    CHECK(wp::padmap::buttons(pressed, true, custom) == 0);
+    pressed = wp::padmap::Pressed{};
+    pressed.held[wp::padmap::kDpadUp] = true;
+    pressed.held[wp::padmap::kLeftStickUp] = true;
+    CHECK(wp::padmap::buttons(pressed, false, custom) == 0);
+    custom = automatic;
+    custom[0] = wp::padmap::kDpadDown;
+    pressed = wp::padmap::Pressed{};
+    pressed.held[wp::padmap::kDpadDown] = true;
+    CHECK(wp::padmap::buttons(pressed, false, custom) == wp::input::kButtonA);
+    CHECK(wp::padmap::physical_from_name("left_stick_right") == wp::padmap::kLeftStickRight);
     CHECK(wp::padmap::device_key("Xbox 360 Controller", 1) == "Xbox 360 Controller#2");
     std::string players = wp::padmap::assign("", "Pad A#1", 3);
     CHECK(players == "Pad A#1=3" && wp::padmap::assigned(players, "Pad A#1") == 3 && wp::padmap::assigned(players, "Pad A#2") == 0);
@@ -1272,7 +1348,7 @@ void test_pad_motion() {
     CHECK(list == "Pad B#1");
     CHECK(wp::padmap::toggled(list, "Pad B#1").empty());
     for (wp::ui::Language language : {wp::ui::Language::English, wp::ui::Language::Spanish, wp::ui::Language::Galician, wp::ui::Language::Turkish}) {
-        for (const char* key : {"input.player1_keyboard_only", "pad.use", "pad.view_title", "pad.view_none", "pad.cross", "pad.circle", "pad.square", "pad.triangle", "pad.right_stick_up", "pad.right_stick_down", "pad.right_stick_left", "pad.right_stick_right",
+        for (const char* key : {"input.player1_keyboard_only", "pad.use", "pad.view_none", "pad.cross", "pad.circle", "pad.square", "pad.triangle", "pad.right_stick_up", "pad.right_stick_down", "pad.right_stick_left", "pad.right_stick_right", "pad.left_stick_up", "pad.left_stick_down", "pad.left_stick_left", "pad.left_stick_right",
                                 "pad.motion_help"}) {
             CHECK(std::string(key) != wp::ui::label(key, language));
         }
@@ -1299,6 +1375,8 @@ void test_options_menu() {
     CHECK(wp::options::live("video.scale"));
     CHECK(wp::options::live("video.fullscreen"));
     CHECK(wp::options::live("audio.mute"));
+    CHECK(wp::options::opens_menu(0x1B));
+    CHECK(!wp::options::opens_menu(0x0D));
     CHECK(!wp::options::live("system.language"));
     CHECK(!wp::options::live("system.pal60"));
     CHECK(wp::options::step_value("audio.mute", "0", 1) == "1");
@@ -1370,6 +1448,45 @@ void test_options_menu() {
     CHECK(menu.handle(wp::options::Action::Close).empty());
     CHECK(!menu.open());
     wp::settings::load("");
+
+    std::vector<wp::options::Page> pages = wp::options::pages();
+    CHECK(pages.size() == 4);
+    size_t covered = 0;
+    for (const wp::options::Page& page : pages) {
+        CHECK(page.first == covered && page.count > 0);
+        CHECK(std::strcmp(wp::ui::label(page.label), page.label) != 0);
+        covered += page.count;
+    }
+    CHECK(covered == keys.size());
+    wp::options::Menu paged;
+    CHECK(paged.handle(wp::options::Action::NextPage).empty());
+    CHECK(paged.page() == 1 && paged.selection() == pages[1].first);
+    CHECK(paged.handle(wp::options::Action::PreviousPage).empty());
+    CHECK(paged.handle(wp::options::Action::PreviousPage).empty());
+    CHECK(paged.page() == 3 && paged.selection() == pages[3].first);
+
+    wp::options::Animator animator;
+    paged.select(0);
+    CHECK(animator.update(paged, 0).row == 0.0f);
+    CHECK(!animator.moving());
+    paged.select(2);
+    const wp::options::Motion& first = animator.update(paged, 1000);
+    CHECK(first.row > 0.0f && first.row < 2.0f);
+    CHECK(animator.moving());
+    for (int64_t now = 1016; now < 2000; now += 16) {
+        animator.update(paged, now);
+    }
+    CHECK(!animator.moving());
+    CHECK(animator.update(paged, 2016).row == 2.0f);
+
+    CHECK(wp::options::transition(0.0f, true, 0) == 0.0f);
+    CHECK(wp::options::transition(0.0f, true, 1000) == 1.0f);
+    CHECK(wp::options::transition(1.0f, false, 1000) == 0.0f);
+    CHECK(wp::options::transition(0.5f, true, 17) > 0.5f);
+    CHECK(wp::options::presentation(true, 0.0f).opacity == 0.0f);
+    CHECK(wp::options::presentation(true, 1.0f).rise == 0.0f);
+    CHECK(wp::options::presentation(true, 1.0f).dim > 0.4f);
+    CHECK(wp::options::presentation(false, 1.0f).dim == 0.0f);
 }
 
 void test_options_repeat_and_layout() {
@@ -1418,6 +1535,9 @@ void test_options_repeat_and_layout() {
     wp::options::Rect close = wp::options::close_rect(frame);
     hit = wp::options::hit_test(frame, placed, placed.x + close.x + close.width / 2, placed.y + close.y + close.height / 2);
     CHECK(hit.row == -1 && hit.part == wp::options::Part::Close);
+    wp::options::Rect tab = wp::options::tab_rect(frame, 2);
+    hit = wp::options::hit_test(frame, placed, placed.x + tab.x + tab.width / 2, placed.y + tab.y + tab.height / 2);
+    CHECK(hit.row == 2 && hit.part == wp::options::Part::Tab);
     hit = wp::options::hit_test(frame, placed, placed.x - 5, top);
     CHECK(hit.row == -1 && hit.part == wp::options::Part::None);
     wp::options::Menu hovering;
@@ -1471,7 +1591,11 @@ void test_options_render() {
             wp::settings::store("system.interface_language", code);
             wp::ui::set_language(code);
             wp::options::Image image = wp::options::render(menu, height);
-            wp::options::Layout frame = wp::options::layout(height, wp::settings::keys().size());
+            size_t longest = 0;
+            for (const wp::options::Page& page : wp::options::pages()) {
+                longest = std::max(longest, page.count);
+            }
+            wp::options::Layout frame = wp::options::layout(height, longest);
             CHECK(image.width == static_cast<uint32_t>(frame.width) && image.height == static_cast<uint32_t>(frame.height));
             CHECK(image.pixels.size() == static_cast<size_t>(image.width) * image.height);
             if (image.pixels.empty()) {
@@ -1482,8 +1606,8 @@ void test_options_render() {
             size_t accent = 0;
             size_t white = 0;
             for (uint32_t pixel : image.pixels) {
-                accent += (pixel & 0xFFFFFF) == 0xD4146F;
-                white += (pixel & 0xFFFFFF) == 0xFFFFFF;
+                accent += (pixel & 0xFFFFFF) == 0xFF4F9A;
+                white += (pixel & 0xFFFFFF) == 0xF5F5F7;
             }
             CHECK(accent > 50);
             CHECK(white > 100);
@@ -1617,6 +1741,7 @@ int main() {
     test_screenshot_names();
     test_crypto();
     test_disc_id_guards();
+    test_invite();
     test_determinism_judge();
     test_present_layout();
     test_screenshot_fit_aspect();

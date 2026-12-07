@@ -22,20 +22,17 @@ namespace wp::options {
 
 namespace {
 
-constexpr uint32_t kPanel = 0x161618;
+constexpr uint32_t kPanel = 0x1C1C1F;
+constexpr uint32_t kRail = 0x141416;
 constexpr uint32_t kSelected = 0x2C2C30;
-constexpr uint32_t kSeparator = 0x3A3A3E;
-constexpr uint32_t kText = 0xFFFFFF;
+constexpr uint32_t kSeparator = 0x333337;
+constexpr uint32_t kText = 0xF5F5F7;
 constexpr uint32_t kMuted = 0xA1A1A6;
-constexpr uint32_t kAccent = 0xD4146F;
-constexpr uint32_t kAccentHover = 0xE8307F;
-constexpr uint32_t kHover = 0x202023;
-constexpr uint32_t kControl = 0x1E1E21;
-constexpr uint32_t kControlHover = 0x2A2A2E;
+constexpr uint32_t kAccent = 0xFF4F9A;
+constexpr uint32_t kHover = 0x242427;
+constexpr uint32_t kControl = 0x27272B;
 constexpr uint32_t kOff = 0x4A4A50;
-constexpr uint32_t kOffHover = 0x5C5C63;
-constexpr uint32_t kDanger = 0xC42B1C;
-constexpr uint32_t kPanelAlpha = 236;
+constexpr uint32_t kPanelAlpha = 247;
 constexpr char32_t kEllipsis = 0x2026;
 
 enum class Align { Left, Right, Center };
@@ -160,21 +157,43 @@ struct Canvas {
     int width;
     int height;
     std::vector<uint32_t> pixels;
+    float alpha = 1.0f;
 
     void fill(int left, int top, int right, int bottom, uint32_t color) {
         left = std::max(left, 0);
         top = std::max(top, 0);
         right = std::min(right, width);
         bottom = std::min(bottom, height);
+        if (right <= left) {
+            return;
+        }
         for (int y = top; y < bottom; y++) {
-            std::fill(pixels.begin() + static_cast<std::ptrdiff_t>(y) * width + left, pixels.begin() + static_cast<std::ptrdiff_t>(y) * width + right, color);
+            if (alpha >= 1.0f) {
+                std::fill(pixels.begin() + static_cast<std::ptrdiff_t>(y) * width + left, pixels.begin() + static_cast<std::ptrdiff_t>(y) * width + right, color);
+                continue;
+            }
+            for (int x = left; x < right; x++) {
+                blend(x, y, color, 255);
+            }
         }
     }
 
     void fill_round(int left, int top, int right, int bottom, int radius, uint32_t color) {
         radius = std::max(0, std::min({radius, (right - left) / 2, (bottom - top) / 2}));
         for (int y = std::max(top, 0); y < std::min(bottom, height); y++) {
+            bool corner_row = y < top + radius || y >= bottom - radius;
+            if (!corner_row) {
+                fill(left, y, right, y + 1, color);
+                continue;
+            }
+            fill(left + radius, y, right - radius, y + 1, color);
             for (int x = std::max(left, 0); x < std::min(right, width); x++) {
+                if (x == left + radius && right - radius > x) {
+                    x = right - radius;
+                    if (x >= std::min(right, width)) {
+                        break;
+                    }
+                }
                 double cx = x + 0.5;
                 double cy = y + 0.5;
                 double ox = cx < left + radius ? left + radius - cx : cx > right - radius ? cx - (right - radius) : 0.0;
@@ -210,6 +229,9 @@ struct Canvas {
     void blend(int x, int y, uint32_t color, unsigned coverage) {
         if (x < 0 || y < 0 || x >= width || y >= height || coverage == 0) {
             return;
+        }
+        if (alpha < 1.0f) {
+            coverage = static_cast<unsigned>(static_cast<float>(coverage) * std::max(alpha, 0.0f) + 0.5f);
         }
         uint32_t& target = pixels[static_cast<size_t>(y) * width + x];
         uint32_t result = 0;
@@ -276,89 +298,142 @@ uint32_t corner_alpha(int x, int y, int width, int height, int radius) {
 
 }
 
-Image render(const Menu& menu, int client_height) {
+uint32_t mix(uint32_t from, uint32_t to, float amount) {
+    float t = std::clamp(amount, 0.0f, 1.0f);
+    uint32_t result = 0;
+    for (int shift = 0; shift < 24; shift += 8) {
+        float below = static_cast<float>((from >> shift) & 0xFF);
+        float above = static_cast<float>((to >> shift) & 0xFF);
+        result |= static_cast<uint32_t>(below + (above - below) * t + 0.5f) << shift;
+    }
+    return result;
+}
+
+Image render(const Menu& menu, int client_height, const Motion* motion) {
     Image image;
     std::vector<Row> rows = menu.rows();
-    Layout frame = layout(client_height, rows.size());
-    if (frame.width <= 0 || frame.height <= 0 || !font(false).ok) {
+    std::vector<Page> list = pages();
+    size_t longest = 0;
+    for (const Page& page : list) {
+        longest = std::max(longest, page.count);
+    }
+    Layout frame = layout(client_height, longest);
+    if (frame.width <= 0 || frame.height <= 0 || list.empty() || !font(false).ok) {
         return image;
     }
+    Animator rest;
+    const Motion& moved = motion ? *motion : rest.update(menu, 0);
     Canvas canvas{frame.width, frame.height, std::vector<uint32_t>(static_cast<size_t>(frame.width) * frame.height, kPanel)};
     int unit = frame.unit;
-    Face title_face = make_face(true, unit * 3 / 2);
+    Face title_face = make_face(true, unit * 7 / 5);
+    Face tab_face = make_face(true, unit);
     Face row_face = make_face(false, unit);
     Face small_face = make_face(false, unit * 4 / 5);
     const ui::Text& strings = ui::text();
     const Hover& hover = menu.hover();
-    int left = frame.padding;
-    int right = frame.width - frame.padding;
+    int ring = std::max(2, unit / 9);
     int stroke = std::max(2, unit / 7);
-    canvas.text(title_face, kText, strings.menu_title, left, frame.padding, right, frame.padding + frame.title_height - unit / 2, Align::Left, false);
+    int radius = unit / 2;
+    int rows_top = frame.padding + frame.title_height;
+    int content_left = frame.padding + frame.rail_width;
+    int right = frame.width - frame.padding;
+    size_t current = menu.page();
+    const Page& page = list[current];
+
+    canvas.fill(0, 0, frame.padding / 2 + frame.rail_width, frame.height, kRail);
+    canvas.text(title_face, kText, strings.menu_title, frame.padding, frame.padding, frame.rail_width, rows_top - unit / 2, Align::Left, true);
+    for (size_t i = 0; i < list.size(); i++) {
+        if (hover.part == Part::Tab && hover.row == static_cast<int>(i) && i != current) {
+            Rect tab = tab_rect(frame, i);
+            canvas.fill_round(tab.x, tab.y + 2, tab.x + tab.width, tab.y + tab.height - 2, radius, kHover);
+        }
+    }
+    Rect pill = tab_rect(frame, 0);
+    int pill_top = pill.y + static_cast<int>(std::lround(moved.page * static_cast<float>(frame.row_height)));
+    canvas.fill_round(pill.x, pill_top + 2, pill.x + pill.width, pill_top + pill.height - 2, radius, kSelected);
+    for (size_t i = 0; i < list.size(); i++) {
+        Rect tab = tab_rect(frame, i);
+        canvas.text(tab_face, i == current ? kText : kMuted, ui::label(list[i].label), tab.x + unit * 3 / 4, tab.y, tab.x + tab.width - unit / 2, tab.y + tab.height,
+                    Align::Left, true);
+    }
+
     Rect close = close_rect(frame);
     bool close_hover = hover.part == Part::Close;
     if (close_hover) {
-        canvas.fill_round(close.x, close.y, close.x + close.width, close.y + close.height, unit / 2, kDanger);
+        canvas.fill_round(close.x, close.y, close.x + close.width, close.y + close.height, radius, kSelected);
     }
     canvas.cross(close.x + close.width / 2, close.y + close.height / 2, unit / 3, stroke, close_hover ? kText : kMuted);
-    int rows_top = frame.padding + frame.title_height;
-    canvas.fill(left, rows_top - unit / 2, right, rows_top - unit / 2 + 1, kSeparator);
-    for (size_t i = 0; i < rows.size(); i++) {
-        const Row& row = rows[i];
-        bool selected = i == menu.selection();
-        bool hovered = hover.row == static_cast<int>(i);
+
+    float entrance = std::clamp(moved.entrance, 0.0f, 1.0f);
+    int slide = static_cast<int>(std::lround((1.0f - entrance) * static_cast<float>(unit)));
+    canvas.alpha = entrance;
+    canvas.text(title_face, kText, ui::label(page.label), content_left + unit / 2 + slide, frame.padding, close.x - unit, rows_top - unit / 2, Align::Left, true);
+    canvas.alpha = 1.0f;
+
+    for (size_t i = 0; i < page.count; i++) {
+        if (hover.row == static_cast<int>(i) && hover.part != Part::Tab && page.first + i != menu.selection()) {
+            int top = rows_top + static_cast<int>(i) * frame.row_height;
+            canvas.fill_round(content_left, top + 2, right, top + frame.row_height - 2, radius, kHover);
+        }
+    }
+    int focus_top = rows_top + static_cast<int>(std::lround(moved.row * static_cast<float>(frame.row_height)));
+    canvas.fill_round(content_left, focus_top + 2, right, focus_top + frame.row_height - 2, radius, kAccent);
+    canvas.fill_round(content_left + ring, focus_top + 2 + ring, right - ring, focus_top + frame.row_height - 2 - ring, radius - ring, kSelected);
+
+    canvas.alpha = entrance;
+    for (size_t i = 0; i < page.count; i++) {
+        size_t index = page.first + i;
+        const Row& row = rows[index];
+        bool selected = index == menu.selection();
+        bool hovered = hover.row == static_cast<int>(i) && hover.part != Part::Tab;
         int top = rows_top + static_cast<int>(i) * frame.row_height;
         int bottom = top + frame.row_height;
-        if (selected || hovered) {
-            canvas.fill_round(left - unit / 2, top + 2, right + unit / 2, bottom - 2, unit / 2, selected ? kSelected : kHover);
-        }
-        if (selected) {
-            canvas.fill_round(left - unit / 2 + unit / 4, top + unit / 2, left - unit / 2 + unit / 4 + std::max(3, unit / 5), bottom - unit / 2, std::max(2, unit / 10), kAccent);
-        }
         Rect control = control_rect(frame, i);
+        control.x += slide;
         int value_left = control.x;
         if (row.toggle) {
             int width = unit * 3;
             int switch_left = control.x + control.width - width;
             value_left = switch_left;
-            uint32_t track = row.on ? kAccent : kOff;
-            if (hovered && hover.part != Part::Label) {
-                track = row.on ? kAccentHover : kOffHover;
-            }
-            canvas.fill_round(switch_left, control.y, switch_left + width, control.y + control.height, control.height / 2, track);
+            float on = index < moved.knobs.size() ? moved.knobs[index] : row.on ? 1.0f : 0.0f;
+            canvas.fill_round(switch_left, control.y, switch_left + width, control.y + control.height, control.height / 2, mix(kOff, kAccent, on));
             int knob = control.height - unit / 2;
-            int knob_left = row.on ? switch_left + width - knob - unit / 4 : switch_left + unit / 4;
+            int travel = width - knob - unit / 2;
+            int knob_left = switch_left + unit / 4 + static_cast<int>(std::lround(on * static_cast<float>(travel)));
             canvas.fill_round(knob_left, control.y + unit / 4, knob_left + knob, control.y + unit / 4 + knob, knob / 2, kText);
         } else {
-            canvas.fill_round(control.x, control.y, control.x + control.width, control.y + control.height, control.height / 2, hovered ? kControlHover : kControl);
+            canvas.fill_round(control.x, control.y, control.x + control.width, control.y + control.height, radius, kControl);
             int arrow = unit * 2;
-            uint32_t previous_color = hovered && hover.part == Part::Previous ? kAccent : kMuted;
-            uint32_t next_color = hovered && hover.part == Part::Next ? kAccent : kMuted;
             int cy = control.y + control.height / 2;
-            canvas.chevron(control.x + arrow / 2, cy, unit / 3, 1, stroke, previous_color);
-            canvas.chevron(control.x + control.width - arrow / 2, cy, unit / 3, -1, stroke, next_color);
-            canvas.text(row_face, selected ? kAccent : kText, row.value, control.x + arrow, control.y, control.x + control.width - arrow, control.y + control.height,
-                        Align::Center, true);
+            canvas.chevron(control.x + arrow / 2, cy, unit / 3, 1, stroke, hovered && hover.part == Part::Previous ? kAccent : selected ? kText : kMuted);
+            canvas.chevron(control.x + control.width - arrow / 2, cy, unit / 3, -1, stroke, hovered && hover.part == Part::Next ? kAccent : selected ? kText : kMuted);
+            canvas.text(row_face, kText, row.value, control.x + arrow, control.y, control.x + control.width - arrow, control.y + control.height, Align::Center, true);
         }
-        int label_right = value_left - unit / 2;
-        if (!row.live) {
-            int note_width = static_cast<int>(std::ceil(text_width(small_face, decode(strings.menu_restart))));
-            int note_left = value_left - unit / 2 - note_width;
-            canvas.text(small_face, kMuted, strings.menu_restart, note_left - unit, top, value_left - unit / 2, bottom, Align::Right, false);
-            label_right = note_left - unit / 2;
+        int label_left = content_left + unit * 3 / 4 + slide;
+        int label_right = control.x - unit;
+        if (row.live) {
+            canvas.text(row_face, kText, row.label, label_left, top, std::max(label_left, label_right), bottom, Align::Left, true);
+        } else {
+            int middle = top + frame.row_height / 2;
+            canvas.text(row_face, kText, row.label, label_left, top + unit / 8, std::max(label_left, std::min(label_right, value_left - unit / 2)), middle + unit / 4,
+                        Align::Left, true);
+            canvas.text(small_face, kMuted, strings.menu_restart, label_left, middle, std::max(label_left, label_right), bottom - unit / 8, Align::Left, true);
         }
-        canvas.text(row_face, kText, row.label, left + unit / 2, top, std::max(left + unit, label_right), bottom, Align::Left, true);
     }
-    int footer_top = rows_top + static_cast<int>(rows.size()) * frame.row_height;
-    canvas.fill(left, footer_top + unit / 2, right, footer_top + unit / 2 + 1, kSeparator);
-    canvas.text(small_face, kMuted, strings.menu_hint, left, footer_top + unit / 2, right, footer_top + frame.footer_height, Align::Center, true);
+    canvas.alpha = 1.0f;
+
+    int footer_top = rows_top + static_cast<int>(longest) * frame.row_height + unit / 2;
+    canvas.fill(content_left, footer_top, right, footer_top + 1, kSeparator);
+    canvas.text(small_face, kMuted, strings.menu_hint, content_left + unit / 2, footer_top, right, footer_top + frame.footer_height - unit / 2, Align::Left, true);
+
     image.width = static_cast<uint32_t>(frame.width);
     image.height = static_cast<uint32_t>(frame.height);
     image.pixels.resize(canvas.pixels.size());
-    int radius = unit * 3 / 4;
+    int corner = unit * 3 / 4;
     for (int y = 0; y < frame.height; y++) {
         for (int x = 0; x < frame.width; x++) {
             size_t index = static_cast<size_t>(y) * image.width + static_cast<size_t>(x);
-            image.pixels[index] = (canvas.pixels[index] & 0xFFFFFF) | (corner_alpha(x, y, frame.width, frame.height, radius) << 24);
+            image.pixels[index] = (canvas.pixels[index] & 0xFFFFFF) | (corner_alpha(x, y, frame.width, frame.height, corner) << 24);
         }
     }
     return image;

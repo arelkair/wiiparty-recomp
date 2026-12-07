@@ -30,12 +30,17 @@ enum Physical {
     kRightStickDown,
     kRightStickLeft,
     kRightStickRight,
+    kLeftStickUp,
+    kLeftStickDown,
+    kLeftStickLeft,
+    kLeftStickRight,
     kPhysicalCount
 };
 
 constexpr int kAutomatic = -1;
 constexpr size_t kButtonActionCount = 7;
-constexpr size_t kActionCount = 14;
+constexpr size_t kDirectionStart = 14;
+constexpr size_t kActionCount = 18;
 
 struct Pressed {
     std::array<bool, kPhysicalCount> held{};

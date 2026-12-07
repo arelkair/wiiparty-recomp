@@ -171,6 +171,8 @@ int main(int argc, char** argv) {
     if (screenshot_prefix.empty()) {
         draw_frame();
     }
+    int gamepad_count = 0;
+    SDL_free(gamepads(gamepad_count));
     SDL_ShowWindow(window);
     SDL_AddEventWatch([](void* data, SDL_Event* event) {
         if (event->type == SDL_EVENT_WINDOW_EXPOSED) {

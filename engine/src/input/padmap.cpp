@@ -17,12 +17,14 @@ constexpr Action kActions[kActionCount] = {
     {"plus", input::kButtonPlus}, {"minus", input::kButtonMinus}, {"home", input::kButtonHome},
     {"shake", input::kMotionShake}, {"swing_up", input::kMotionSwingUp}, {"swing_down", input::kMotionSwingDown},
     {"tilt_left", input::kMotionTiltLeft}, {"tilt_right", input::kMotionTiltRight}, {"tilt_up", input::kMotionTiltUp}, {"tilt_down", input::kMotionTiltDown},
+    {"up", input::kButtonUp},       {"down", input::kButtonDown},   {"left", input::kButtonLeft}, {"right", input::kButtonRight},
 };
 
 constexpr const char* kPhysicalNames[kPhysicalCount] = {
     "south", "east", "west", "north", "back", "guide", "start", "left_stick", "right_stick",
     "left_shoulder", "right_shoulder", "dpad_up", "dpad_down", "dpad_left", "dpad_right", "left_trigger", "right_trigger",
     "right_stick_up", "right_stick_down", "right_stick_left", "right_stick_right",
+    "left_stick_up", "left_stick_down", "left_stick_left", "left_stick_right",
 };
 
 uint32_t automatic(const Pressed& pressed, bool sideways) {
@@ -66,6 +68,27 @@ uint32_t automatic(const Pressed& pressed, bool sideways) {
     }
     if (held(kGuide)) {
         b |= input::kButtonHome;
+    }
+    return b;
+}
+
+uint32_t directions(const Pressed& pressed, const Pressed& free, bool sideways, const Mapping& mapping) {
+    auto held = [&](Physical physical) { return free.held[physical]; };
+    bool swinging = pressed.held[kLeftShoulder];
+    const bool automatic[] = {(held(kDpadUp) && !swinging) || held(kLeftStickUp), (held(kDpadDown) && !swinging) || held(kLeftStickDown),
+                              held(kDpadLeft) || held(kLeftStickLeft), held(kDpadRight) || held(kLeftStickRight)};
+    bool active[4] = {};
+    for (size_t i = 0; i < 4; i++) {
+        int physical = sideways ? kAutomatic : mapping[kDirectionStart + i];
+        active[i] = physical == kAutomatic ? automatic[i] : pressed.held[physical];
+    }
+    const uint32_t upright[] = {input::kButtonUp, input::kButtonDown, input::kButtonLeft, input::kButtonRight};
+    const uint32_t turned[] = {input::kButtonRight, input::kButtonLeft, input::kButtonUp, input::kButtonDown};
+    uint32_t b = 0;
+    for (size_t i = 0; i < 4; i++) {
+        if (active[i]) {
+            b |= sideways ? turned[i] : upright[i];
+        }
     }
     return b;
 }
@@ -141,7 +164,8 @@ uint32_t buttons(const Pressed& pressed, bool sideways, const Mapping& mapping) 
     }
     uint32_t b = 0;
     Pressed for_buttons = pressed;
-    for (size_t i = kButtonActionCount; i < kActionCount; i++) {
+    size_t claiming = sideways ? kDirectionStart : kActionCount;
+    for (size_t i = kButtonActionCount; i < claiming; i++) {
         if (mapping[i] != kAutomatic) {
             for_buttons.held[mapping[i]] = false;
         }
@@ -165,20 +189,20 @@ uint32_t buttons(const Pressed& pressed, bool sideways, const Mapping& mapping) 
         }
     }
     Pressed free = pressed;
-    for (int physical : mapping) {
-        if (physical != kAutomatic) {
-            free.held[physical] = false;
+    for (size_t i = 0; i < claiming; i++) {
+        if (mapping[i] != kAutomatic) {
+            free.held[mapping[i]] = false;
         }
     }
     uint32_t motion = automatic_motion(free);
-    for (size_t i = kButtonActionCount; i < kActionCount; i++) {
+    for (size_t i = kButtonActionCount; i < kDirectionStart; i++) {
         if (mapping[i] == kAutomatic) {
             b |= motion & kActions[i].button;
         } else if (pressed.held[mapping[i]]) {
             b |= kActions[i].button;
         }
     }
-    return b;
+    return b | directions(pressed, free, sideways, mapping);
 }
 
 std::string device_key(const std::string& name, int ordinal) {

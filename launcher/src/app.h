@@ -89,7 +89,10 @@ private:
     void gamepads_section(float width);
     void wiimotes_section(float width);
     void tester_section(float width);
-    void pad_view_section(float width);
+    void bindings_section(float width);
+    void other_keys_section(float width);
+    void key_binding_chip(size_t action, float width, bool compact = false);
+    void reset_bindings();
     void dolphin_section(float width);
     void captures_page(float width);
     void list_captures();
@@ -110,7 +113,6 @@ private:
     void uninstall_modal();
     void scan_dolphin();
     void import_dolphin();
-    void pad_map_section(float width);
     void track_held(const SDL_Event& event);
     uint32_t keyboard_buttons();
     uint32_t gamepad_buttons(SDL_Gamepad* pad);
@@ -121,6 +123,7 @@ private:
     void choose_added_disc();
     void switch_version(const std::string& id);
     void restore_modal();
+    void delete_modal();
     void launcher_update_card(float width);
     void repair_modal();
     void repair();
@@ -158,7 +161,9 @@ private:
     std::vector<std::string> backup_sizes_;
     std::string saves_message_;
     int restore_index_ = -1;
+    int delete_index_ = -1;
     int license_ = 0;
+    int bindings_device_ = 0;
     int capturing_ = -1;
     bool capture_reserved_ = false;
     bool swallow_release_ = false;

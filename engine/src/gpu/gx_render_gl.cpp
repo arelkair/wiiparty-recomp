@@ -95,10 +95,13 @@ void main() {
 
 const char* kOverlayFragment = R"GLSL(#version 410 core
 uniform sampler2D overlay;
+uniform float opacity;
+uniform float solid;
 in vec2 uv;
 out vec4 color;
 void main() {
-    color = texture(overlay, uv);
+    color = solid > 0.5 ? vec4(0.0, 0.0, 0.0, 1.0) : texture(overlay, uv);
+    color.a *= opacity;
 }
 )GLSL";
 
@@ -660,6 +663,8 @@ struct PendingWriteBack {
 struct Program {
     GLuint id = 0;
     GLint flip = -1;
+    GLint opacity = -1;
+    GLint solid = -1;
 };
 
 struct Device {
@@ -779,6 +784,8 @@ bool link(Program& program, const std::string& vertex, const std::string& fragme
     }
     program.id = id;
     program.flip = gl.GetUniformLocation(id, "flip");
+    program.opacity = gl.GetUniformLocation(id, "opacity");
+    program.solid = gl.GetUniformLocation(id, "solid");
     return true;
 }
 
@@ -1815,6 +1822,8 @@ void draw_titlebar(int client_width, int client_height, int bar) {
     }
     gl.Viewport(0, client_height - bar, client_width, bar);
     use_fullscreen(g_device.overlay, 1.0f);
+    gl.Uniform1f(g_device.overlay.opacity, 1.0f);
+    gl.Uniform1f(g_device.overlay.solid, 0.0f);
     gl.ActiveTexture(GL_TEXTURE0);
     gl.BindTexture(GL_TEXTURE_2D, g_device.bar_texture);
     gl.BindSampler(0, g_device.linear_sampler);
@@ -1826,14 +1835,14 @@ void draw_overlay(int client_width, int client_height) {
     if (options::take_overlay(g_device.overlay_version, image, g_device.overlay_visible) && !image.pixels.empty()) {
         upload_image(g_device.overlay_texture, g_device.overlay_width, g_device.overlay_height, image);
     }
-    if (!g_device.overlay_visible || !g_device.overlay_texture) {
+    options::Presentation shown = options::current_presentation();
+    if (shown.opacity <= 0.0f || !g_device.overlay_texture) {
         return;
     }
     options::Rect placed = options::place(client_width, client_height, static_cast<int>(g_device.overlay_width), static_cast<int>(g_device.overlay_height));
     if (placed.width <= 0 || placed.height <= 0) {
         return;
     }
-    gl.Viewport(placed.x, client_height - placed.y - placed.height, placed.width, placed.height);
     gl.Enable(GL_BLEND);
     gl.BlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
     gl.BlendEquationSeparate(GL_FUNC_ADD, GL_FUNC_ADD);
@@ -1841,6 +1850,16 @@ void draw_overlay(int client_width, int client_height) {
     gl.ActiveTexture(GL_TEXTURE0);
     gl.BindTexture(GL_TEXTURE_2D, g_device.overlay_texture);
     gl.BindSampler(0, g_device.linear_sampler);
+    if (shown.dim > 0.0f) {
+        gl.Viewport(0, 0, client_width, client_height);
+        gl.Uniform1f(g_device.overlay.opacity, shown.dim);
+        gl.Uniform1f(g_device.overlay.solid, 1.0f);
+        gl.DrawArrays(GL_TRIANGLES, 0, 3);
+    }
+    int rise = static_cast<int>(shown.rise * static_cast<float>(client_height));
+    gl.Viewport(placed.x, client_height - placed.y - placed.height - rise, placed.width, placed.height);
+    gl.Uniform1f(g_device.overlay.opacity, shown.opacity);
+    gl.Uniform1f(g_device.overlay.solid, 0.0f);
     gl.DrawArrays(GL_TRIANGLES, 0, 3);
     gl.Disable(GL_BLEND);
 }

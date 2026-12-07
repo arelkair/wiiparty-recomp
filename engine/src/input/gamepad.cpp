@@ -453,6 +453,12 @@ uint32_t menu_buttons() {
         if (held(cancel)) {
             result |= kMenuCancel;
         }
+        if (held(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER)) {
+            result |= kMenuPreviousPage;
+        }
+        if (held(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)) {
+            result |= kMenuNextPage;
+        }
         if (held(SDL_GAMEPAD_BUTTON_START) && (held(SDL_GAMEPAD_BUTTON_GUIDE) || held(SDL_GAMEPAD_BUTTON_BACK))) {
             result |= kMenuToggle;
         }
@@ -467,7 +473,6 @@ State poll(uint32_t slot, bool sideways) {
         return state;
     }
     state.connected = true;
-    auto held = [&](SDL_GamepadButton button) { return current.buttons[button]; };
     uint32_t& b = state.buttons;
     padmap::Pressed pressed;
     pressed.nintendo_layout = current.nintendo_layout;
@@ -480,17 +485,11 @@ State poll(uint32_t slot, bool sideways) {
     pressed.held[padmap::kRightStickDown] = current.right_y > kStickThreshold;
     pressed.held[padmap::kRightStickLeft] = current.right_x < -kStickThreshold;
     pressed.held[padmap::kRightStickRight] = current.right_x > kStickThreshold;
-    bool motion_mode = held(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER);
+    pressed.held[padmap::kLeftStickUp] = current.left_y < -kStickThreshold;
+    pressed.held[padmap::kLeftStickDown] = current.left_y > kStickThreshold;
+    pressed.held[padmap::kLeftStickLeft] = current.left_x < -kStickThreshold;
+    pressed.held[padmap::kLeftStickRight] = current.left_x > kStickThreshold;
     b |= padmap::buttons(pressed, sideways, padmap::current_mapping());
-    bool left = held(SDL_GAMEPAD_BUTTON_DPAD_LEFT) || current.left_x < -kStickThreshold;
-    bool right = held(SDL_GAMEPAD_BUTTON_DPAD_RIGHT) || current.left_x > kStickThreshold;
-    bool up = (held(SDL_GAMEPAD_BUTTON_DPAD_UP) && !motion_mode) || current.left_y < -kStickThreshold;
-    bool down = (held(SDL_GAMEPAD_BUTTON_DPAD_DOWN) && !motion_mode) || current.left_y > kStickThreshold;
-    if (sideways) {
-        b |= (left ? input::kButtonUp : 0) | (right ? input::kButtonDown : 0) | (up ? input::kButtonRight : 0) | (down ? input::kButtonLeft : 0);
-    } else {
-        b |= (left ? input::kButtonLeft : 0) | (right ? input::kButtonRight : 0) | (up ? input::kButtonUp : 0) | (down ? input::kButtonDown : 0);
-    }
     state.pointer_valid = current.pointer_valid;
     state.pointer_x = current.pointer_x;
     state.pointer_y = current.pointer_y;

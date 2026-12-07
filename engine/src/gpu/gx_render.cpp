@@ -65,8 +65,14 @@ const char* kOverlayShaderSource = R"HLSL(
 Texture2D overlay : register(t0);
 SamplerState overlay_sampler : register(s0);
 
+cbuffer OverlayConstants : register(b0) {
+    float4 fade;
+};
+
 float4 pixel_main(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target {
-    return overlay.Sample(overlay_sampler, uv);
+    float4 color = fade.y > 0.5 ? float4(0.0, 0.0, 0.0, 1.0) : overlay.Sample(overlay_sampler, uv);
+    color.a *= fade.x;
+    return color;
 }
 )HLSL";
 
@@ -705,6 +711,7 @@ struct Device {
     ID3D11RasterizerState* present_rasterizer = nullptr;
     ID3D11PixelShader* overlay_pixel = nullptr;
     ID3D11BlendState* overlay_blend = nullptr;
+    ID3D11Buffer* overlay_constants = nullptr;
     ID3D11Texture2D* overlay = nullptr;
     ID3D11ShaderResourceView* overlay_view = nullptr;
     uint32_t overlay_width = 0;
@@ -1886,7 +1893,7 @@ void apply_scale() {
 }
 
 bool create_overlay_pipeline() {
-    if (g_device.overlay_pixel && g_device.overlay_blend) {
+    if (g_device.overlay_pixel && g_device.overlay_blend && g_device.overlay_constants) {
         return true;
     }
     if (g_device.overlay_failed) {
@@ -1906,10 +1913,16 @@ bool create_overlay_pipeline() {
     blend.RenderTarget[0].BlendOpAlpha = D3D11_BLEND_OP_ADD;
     blend.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
     ok = ok && SUCCEEDED(g_device.device->CreateBlendState(&blend, &g_device.overlay_blend));
+    D3D11_BUFFER_DESC constants{};
+    constants.ByteWidth = 4 * sizeof(float);
+    constants.Usage = D3D11_USAGE_DEFAULT;
+    constants.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+    ok = ok && SUCCEEDED(g_device.device->CreateBuffer(&constants, nullptr, &g_device.overlay_constants));
     if (!ok) {
         std::fputs("cannot create the options menu overlay pipeline\n", stderr);
         release(g_device.overlay_pixel);
         release(g_device.overlay_blend);
+        release(g_device.overlay_constants);
         g_device.overlay_failed = true;
     }
     return ok;
@@ -1950,7 +1963,8 @@ void draw_overlay(const RECT& client) {
     if (options::take_overlay(g_device.overlay_version, image, g_device.overlay_visible) && !image.pixels.empty()) {
         upload_overlay(image);
     }
-    if (!g_device.overlay_visible || !g_device.overlay_view || !create_overlay_pipeline()) {
+    options::Presentation shown = options::current_presentation();
+    if (shown.opacity <= 0.0f || !g_device.overlay_view || !create_overlay_pipeline()) {
         return;
     }
     options::Rect placed = options::place(client.right, client.bottom, static_cast<int>(g_device.overlay_width), static_cast<int>(g_device.overlay_height));
@@ -1958,14 +1972,23 @@ void draw_overlay(const RECT& client) {
         return;
     }
     ID3D11DeviceContext* context = g_device.context;
-    D3D11_VIEWPORT viewport{static_cast<float>(placed.x), static_cast<float>(placed.y), static_cast<float>(placed.width), static_cast<float>(placed.height),
-                            0.0f, 1.0f};
-    context->RSSetViewports(1, &viewport);
     context->OMSetBlendState(g_device.overlay_blend, nullptr, 0xFFFFFFFF);
     context->PSSetShader(g_device.overlay_pixel, nullptr, 0);
     context->PSSetShaderResources(0, 1, &g_device.overlay_view);
     context->PSSetSamplers(0, 1, &g_device.present_sampler);
-    context->Draw(3, 0);
+    context->PSSetConstantBuffers(0, 1, &g_device.overlay_constants);
+    auto draw = [&](float x, float y, float width, float height, float opacity, bool solid) {
+        float fade[4] = {opacity, solid ? 1.0f : 0.0f, 0.0f, 0.0f};
+        context->UpdateSubresource(g_device.overlay_constants, 0, nullptr, fade, 0, 0);
+        D3D11_VIEWPORT viewport{x, y, width, height, 0.0f, 1.0f};
+        context->RSSetViewports(1, &viewport);
+        context->Draw(3, 0);
+    };
+    if (shown.dim > 0.0f) {
+        draw(0.0f, 0.0f, static_cast<float>(client.right), static_cast<float>(client.bottom), shown.dim, true);
+    }
+    draw(static_cast<float>(placed.x), static_cast<float>(placed.y) + shown.rise * static_cast<float>(client.bottom), static_cast<float>(placed.width),
+         static_cast<float>(placed.height), shown.opacity, false);
     ID3D11ShaderResourceView* none = nullptr;
     context->PSSetShaderResources(0, 1, &none);
     context->OMSetBlendState(nullptr, nullptr, 0xFFFFFFFF);

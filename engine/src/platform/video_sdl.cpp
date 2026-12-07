@@ -242,7 +242,7 @@ void handle_event(SDL_Window* window, const SDL_Event& event) {
             options::refresh_menu(window);
             return;
         }
-        if (vk == kF10) {
+        if (vk == kF10 || (!options::menu_open() && options::opens_menu(static_cast<unsigned>(vk)))) {
             if (!repeat) {
                 options::toggle_menu(window);
             }

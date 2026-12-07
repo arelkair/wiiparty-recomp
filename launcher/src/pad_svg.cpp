@@ -177,6 +177,44 @@ bool PadSvg::build(SDL_Renderer* renderer, std::string_view svg, float width, Im
     return base_ != nullptr;
 }
 
+bool PadSvg::anchor(const std::string& name, ImVec2& out) const {
+    auto find = [&](const std::string& wanted) {
+        return std::find_if(parts_.begin(), parts_.end(), [&](const Part& part) { return part.name == wanted; });
+    };
+    auto centre = [](const Part& part) { return ImVec2((part.min.x + part.max.x) * 0.5f, (part.min.y + part.max.y) * 0.5f); };
+    auto found = find(name);
+    if (found != parts_.end()) {
+        out = centre(*found);
+        return true;
+    }
+    if (name == "dpad") {
+        auto up = find("dpad_up");
+        auto down = find("dpad_down");
+        if (up == parts_.end() || down == parts_.end()) {
+            return false;
+        }
+        out = ImVec2((centre(*up).x + centre(*down).x) * 0.5f, (centre(*up).y + centre(*down).y) * 0.5f);
+        return true;
+    }
+    auto cross = find("dpad");
+    if (name.rfind("dpad_", 0) != 0 || cross == parts_.end()) {
+        return false;
+    }
+    out = centre(*cross);
+    float third_x = (cross->max.x - cross->min.x) / 3.0f;
+    float third_y = (cross->max.y - cross->min.y) / 3.0f;
+    if (name == "dpad_up") {
+        out.y -= third_y;
+    } else if (name == "dpad_down") {
+        out.y += third_y;
+    } else if (name == "dpad_left") {
+        out.x -= third_x;
+    } else {
+        out.x += third_x;
+    }
+    return true;
+}
+
 void PadSvg::draw(ImDrawList* list, ImVec2 at, const Pose& pose, float stick_travel) const {
     if (!base_) {
         return;
@@ -240,4 +278,56 @@ void PadSvg::draw(ImDrawList* list, ImVec2 at, const Pose& pose, float stick_tra
             list->AddImage(reference(part.lit), a, b, ImVec2(0, 0), ImVec2(1, 1), IM_COL32(255, 255, 255, static_cast<int>(lit * 255.0f)));
         }
     }
+}
+
+namespace {
+
+constexpr float kIconUnits = 20.0f;
+
+SDL_Texture* icon_layer(SDL_Renderer* renderer, const char* paths, int pixels) {
+    std::string svg = "<svg viewBox=\"0 0 20 20\" width=\"20\" height=\"20\"><g fill=\"none\" stroke=\"#ffffff\" stroke-width=\"1.5\" "
+                      "stroke-linecap=\"round\" stroke-linejoin=\"round\">";
+    svg += paths;
+    svg += "</g></svg>";
+    NSVGimage* image = nsvgParse(svg.data(), "px", 96.0f);
+    if (!image) {
+        return nullptr;
+    }
+    NSVGrasterizer* rasterizer = nsvgCreateRasterizer();
+    std::vector<unsigned char> raster(static_cast<size_t>(pixels) * static_cast<size_t>(pixels) * 4, 0);
+    SDL_Texture* texture = nullptr;
+    if (rasterizer) {
+        nsvgRasterize(rasterizer, image, 0, 0, static_cast<float>(pixels) / kIconUnits, raster.data(), pixels, pixels, pixels * 4);
+        nsvgDeleteRasterizer(rasterizer);
+        texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, pixels, pixels);
+    }
+    nsvgDelete(image);
+    if (texture) {
+        SDL_UpdateTexture(texture, nullptr, raster.data(), pixels * 4);
+        SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
+        SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_LINEAR);
+    }
+    return texture;
+}
+
+}
+
+TrashIcon trash_icon(SDL_Renderer* renderer, int pixels) {
+    static TrashIcon icon;
+    static SDL_Renderer* owner = nullptr;
+    static int built = 0;
+    if (renderer && pixels > 0 && (owner != renderer || built != pixels)) {
+        if (owner == renderer) {
+            SDL_DestroyTexture(icon.lid);
+            SDL_DestroyTexture(icon.body);
+        }
+        owner = renderer;
+        built = pixels;
+        icon.lid = icon_layer(renderer, "<path d=\"M3 5.25 L17 5.25\"/><path d=\"M7.25 5 C7.25 3.2 8.4 1.75 10 1.75 C11.6 1.75 12.75 3.2 12.75 5\"/>", pixels);
+        icon.body = icon_layer(renderer,
+                               "<path d=\"M4.75 5.5 L5.75 16 C5.85 17.2 6.75 18.25 8 18.25 L12 18.25 C13.25 18.25 14.15 17.2 14.25 16 L15.25 5.5\"/>"
+                               "<path d=\"M8.25 8.75 L8.25 14.75\"/><path d=\"M11.75 8.75 L11.75 14.75\"/>",
+                               pixels);
+    }
+    return icon;
 }

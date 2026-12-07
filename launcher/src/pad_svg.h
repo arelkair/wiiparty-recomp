@@ -32,6 +32,7 @@ public:
     bool build(SDL_Renderer* renderer, std::string_view svg, float width, ImU32 accent);
     bool ready() const { return base_ != nullptr; }
     ImVec2 size() const { return size_; }
+    bool anchor(const std::string& name, ImVec2& out) const;
     void draw(ImDrawList* list, ImVec2 at, const Pose& pose, float stick_travel) const;
     void release();
 
@@ -57,3 +58,10 @@ private:
     ImU32 accent_ = 0;
     std::string key_;
 };
+
+struct TrashIcon {
+    SDL_Texture* lid = nullptr;
+    SDL_Texture* body = nullptr;
+};
+
+TrashIcon trash_icon(SDL_Renderer* renderer, int pixels);

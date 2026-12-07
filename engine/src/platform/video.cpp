@@ -179,6 +179,10 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LPARAM lp
             options::refresh_menu(window);
             return 0;
         }
+        if (!options::menu_open() && !repeat && options::opens_menu(static_cast<unsigned>(wparam))) {
+            options::toggle_menu(window);
+            return 0;
+        }
         if (options::menu_open()) {
             apply_option(window, options::menu_key(window, static_cast<unsigned>(wparam), repeat));
             return 0;

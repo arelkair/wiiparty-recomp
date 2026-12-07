@@ -9,6 +9,7 @@
 #include "wp/game.h"
 #include "wp/gamepad.h"
 #include "wp/input.h"
+#include "wp/keymap.h"
 #include "wp/log.h"
 #include "wp/nand.h"
 #include "wp/runtime.h"
@@ -24,8 +25,24 @@ constexpr uint32_t kRepeating = gamepad::kMenuUp | gamepad::kMenuDown | gamepad:
 constexpr int64_t kRepeatDelay = 400;
 constexpr int64_t kRepeatInterval = 120;
 
+constexpr int64_t kHintDelayAfterMenu = 200;
+
 Menu g_menu;
+Animator g_animator;
 bool g_shown = false;
+int64_t g_closed_at = 0;
+
+int64_t clock_ms() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+size_t longest_page() {
+    size_t result = 0;
+    for (const Page& page : pages()) {
+        result = std::max(result, page.count);
+    }
+    return result;
+}
 
 bool menu_enabled() {
     static const settings::LiveFlag value("system.options_menu", "WP_OPTIONS_MENU");
@@ -33,6 +50,9 @@ bool menu_enabled() {
 }
 
 constexpr unsigned kKeyBack = 0x08;
+constexpr unsigned kKeyTab = 0x09;
+constexpr unsigned kKeyPageUp = 0x21;
+constexpr unsigned kKeyPageDown = 0x22;
 constexpr unsigned kKeyReturn = 0x0D;
 constexpr unsigned kKeyEscape = 0x1B;
 constexpr unsigned kKeySpace = 0x20;
@@ -77,7 +97,7 @@ ui::Language hint_language() {
 void update_hint() {
     int width = 0;
     int height = 0;
-    bool wanted = hint_enabled() && !g_menu.open() && video::client_size(width, height) && instruction_screen();
+    bool wanted = hint_enabled() && !g_menu.open() && clock_ms() - g_closed_at >= kHintDelayAfterMenu && video::client_size(width, height) && instruction_screen();
     if (wanted) {
         if (!g_hint_shown || width != g_hint_width || height != g_hint_height) {
             if (!g_hint_shown) {
@@ -99,13 +119,16 @@ void update_hint() {
 void sync(void*) {
     if (g_menu.open()) {
         g_hint_shown = false;
-        show_overlay(render(g_menu, client_height()));
+        const Motion& motion = g_animator.update(g_menu, clock_ms());
+        show_overlay(render(g_menu, client_height(), &motion), true);
         if (!g_shown) {
             g_shown = true;
             input::set_blocked(true);
         }
     } else if (g_shown) {
         g_shown = false;
+        g_animator.reset();
+        g_closed_at = clock_ms();
         hide_overlay();
         input::set_blocked(false);
     }
@@ -131,6 +154,19 @@ void toggle_menu(void* window) {
     sync(window);
 }
 
+bool opens_menu(unsigned key) {
+    if (key != kKeyEscape) {
+        return false;
+    }
+    const keymap::Bindings& bindings = input::bindings();
+    for (size_t i = 0; i < keymap::kActionCount; i++) {
+        if (bindings.has(static_cast<keymap::Action>(i), static_cast<int>(key))) {
+            return false;
+        }
+    }
+    return true;
+}
+
 std::string menu_key(void* window, unsigned key, bool repeat) {
     if (!g_menu.open()) {
         return "";
@@ -147,6 +183,11 @@ std::string menu_key(void* window, unsigned key, bool repeat) {
     case kKeyReturn:
     case kKeySpace:
         return repeat ? "" : act(window, Action::Next);
+    case kKeyTab:
+    case kKeyPageDown:
+        return act(window, Action::NextPage);
+    case kKeyPageUp:
+        return act(window, Action::PreviousPage);
     case kKeyEscape:
     case kKeyBack:
         return repeat ? "" : act(window, Action::Close);
@@ -174,15 +215,22 @@ std::string menu_click(void* handle, int x, int y, bool right) {
     if (!video::client_size(width, height)) {
         return "";
     }
-    Layout frame = layout(height, settings::keys().size());
+    Layout frame = layout(height, longest_page());
     Hover hit = hit_test(frame, place(width, height, frame.width, frame.height), x, y);
     if (hit.part == Part::Close) {
         return act(handle, Action::Close);
     }
-    if (hit.row < 0) {
+    std::vector<Page> list = pages();
+    if (hit.part == Part::Tab) {
+        g_menu.select(list[static_cast<size_t>(hit.row)].first);
+        sync(handle);
         return "";
     }
-    g_menu.select(static_cast<size_t>(hit.row));
+    const Page& page = list[g_menu.page()];
+    if (hit.row < 0 || static_cast<size_t>(hit.row) >= page.count) {
+        return "";
+    }
+    g_menu.select(page.first + static_cast<size_t>(hit.row));
     if (hit.part == Part::Label) {
         sync(handle);
         return "";
@@ -198,7 +246,7 @@ void menu_hover(void* handle, int x, int y) {
     int height = 0;
     Hover hit;
     if (video::client_size(width, height)) {
-        Layout frame = layout(height, settings::keys().size());
+        Layout frame = layout(height, longest_page());
         hit = hit_test(frame, place(width, height, frame.width, frame.height), x, y);
     }
     if (g_menu.set_hover(hit)) {
@@ -209,7 +257,10 @@ void menu_hover(void* handle, int x, int y) {
 std::string poll_gamepads(void* window) {
     static Repeat repeat(kRepeating, kRepeatDelay, kRepeatInterval);
     update_hint();
-    int64_t now = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    if (g_menu.open() && g_animator.moving()) {
+        sync(window);
+    }
+    int64_t now = clock_ms();
     bool focused = video::window_focused();
     uint32_t fired = repeat.update(focused ? gamepad::menu_buttons() : 0, now);
     if (fired & gamepad::kMenuToggle) {
@@ -223,6 +274,12 @@ std::string poll_gamepads(void* window) {
         return act(window, Action::Close);
     }
     std::string changed;
+    if (fired & gamepad::kMenuPreviousPage) {
+        act(window, Action::PreviousPage);
+    }
+    if (fired & gamepad::kMenuNextPage) {
+        act(window, Action::NextPage);
+    }
     if (fired & gamepad::kMenuUp) {
         act(window, Action::Up);
     }

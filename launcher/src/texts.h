@@ -172,7 +172,6 @@ struct Texts {
     const char* tester_player;
     const char* tester_keyboard;
     const char* tester_idle;
-    const char* pad_map_title;
     const char* pad_map_detail;
     const char* pad_auto;
     const char* pad_south;
@@ -286,6 +285,25 @@ struct Texts {
     const char* presence_installing;
     const char* presence_download;
     const char* presence_source;
+    const char* saves_delete_title;
+    const char* saves_delete_question;
+    const char* saves_delete_permanent;
+    const char* saves_delete;
+    const char* saves_deleted;
+    const char* saves_delete_failed;
+    const char* repair_time;
+    const char* repair_keeps;
+    const char* repair_playable;
+    const char* bindings_gamepad;
+    const char* bindings_buttons;
+    const char* bindings_swing;
+    const char* bindings_other;
+    const char* bindings_dpad;
+    const char* bindings_dpad_value;
+    const char* bindings_summary;
+    const char* bindings_hold;
+    const char* bindings_tilt;
+    const char* bindings_more;
 };
 
 void use_language(const std::string& code);

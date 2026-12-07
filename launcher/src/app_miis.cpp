@@ -59,13 +59,13 @@ void App::miis_page(float width) {
     {
         Card card(width);
         row(width, wp::ui::label("mii.online"), wp::ui::label("mii.online_detail"), 200.0f, 36.0f, [&] {
-            if (ui::button(wp::ui::label("mii.open_online"), Kind::Primary, 200.0f)) {
+            if (ui::button(wp::ui::label("mii.open_online"), Kind::Secondary, 200.0f)) {
                 SDL_OpenURL(kOnlineEditor);
             }
         });
         inset_separator(width);
         row(width, wp::ui::label("mii.import"), wp::ui::label("mii.import_detail"), 200.0f, 36.0f, [&] {
-            if (ui::button(wp::ui::label("mii.choose_file"), Kind::Secondary, 200.0f, mii_database_.valid() && !mii_database_.full())) {
+            if (ui::button(wp::ui::label("mii.choose_file"), Kind::Primary, 200.0f, mii_database_.valid() && !mii_database_.full())) {
                 choose_mii_file();
             }
         });
@@ -118,7 +118,7 @@ void App::miis_page(float width) {
     ui::text(count.c_str(), Font::Semibold, ui::size::kDetail, p.secondary);
     ui::gap(10);
     if (used.empty()) {
-        ui::text(wp::ui::label("mii.none"), Font::Regular, ui::size::kBody, p.secondary, std::min(width, px(620)));
+        empty_card(width, wp::ui::label("mii.none"));
         return;
     }
     Card card(width);

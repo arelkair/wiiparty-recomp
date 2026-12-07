@@ -13,6 +13,8 @@ constexpr uint32_t kMenuRight = 0x08;
 constexpr uint32_t kMenuAccept = 0x10;
 constexpr uint32_t kMenuCancel = 0x20;
 constexpr uint32_t kMenuToggle = 0x40;
+constexpr uint32_t kMenuPreviousPage = 0x80;
+constexpr uint32_t kMenuNextPage = 0x100;
 
 struct State {
     bool connected = false;
