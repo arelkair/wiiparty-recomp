@@ -268,8 +268,12 @@ int compare(const Version& a, const Version& b) {
 
 std::wstring wide(const std::string& text) {
     int size = MultiByteToWideChar(CP_UTF8, 0, text.c_str(), -1, nullptr, 0);
-    std::wstring result(static_cast<size_t>(std::max(size, 1)) - 1, L'\0');
+    if (size <= 0) {
+        return std::wstring();
+    }
+    std::wstring result(static_cast<size_t>(size), L'\0');
     MultiByteToWideChar(CP_UTF8, 0, text.c_str(), -1, result.data(), size);
+    result.resize(static_cast<size_t>(size) - 1);
     return result;
 }
 

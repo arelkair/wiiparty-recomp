@@ -14,3 +14,7 @@ add_executable(translator_tests "${WP_INSTRUCTION_CASES}" engine/test_game.cpp)
 set_source_files_properties("${WP_INSTRUCTION_CASES}" PROPERTIES COMPILE_OPTIONS -O1)
 target_link_libraries(translator_tests PRIVATE wp_engine)
 add_test(NAME translator_tests COMMAND translator_tests)
+if(WIN32 AND TARGET SDL3::SDL3)
+    add_custom_command(TARGET runtime_tests translator_tests POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:SDL3::SDL3> $<TARGET_FILE_DIR:runtime_tests>)
+endif()

@@ -7,7 +7,7 @@
 
 #include <d3d11.h>
 #include <d3dcompiler.h>
-#include <dxgi1_2.h>
+#include <dxgi1_6.h>
 
 #include <algorithm>
 #include <chrono>
@@ -894,6 +894,27 @@ int requested_scale() {
     return std::clamp(scale(), 1, 6);
 }
 
+IDXGIAdapter1* preferred_adapter() {
+    std::string choice = settings::text("video.gpu", "WP_GPU");
+    DXGI_GPU_PREFERENCE preference = choice == "power_saving" ? DXGI_GPU_PREFERENCE_MINIMUM_POWER : DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE;
+    IDXGIFactory6* factory = nullptr;
+    if (FAILED(CreateDXGIFactory1(__uuidof(IDXGIFactory6), reinterpret_cast<void**>(&factory)))) {
+        return nullptr;
+    }
+    IDXGIAdapter1* adapter = nullptr;
+    for (UINT index = 0; !adapter && SUCCEEDED(factory->EnumAdapterByGpuPreference(index, preference, __uuidof(IDXGIAdapter1),
+                                                                               reinterpret_cast<void**>(&adapter))); ++index) {
+        DXGI_ADAPTER_DESC1 description{};
+        if (FAILED(adapter->GetDesc1(&description)) || (description.Flags & DXGI_ADAPTER_FLAG_SOFTWARE)) {
+            adapter->Release();
+            adapter = nullptr;
+            continue;
+        }
+    }
+    factory->Release();
+    return adapter;
+}
+
 bool initialize() {
     if (g_device.ready) {
         return true;
@@ -903,11 +924,38 @@ bool initialize() {
     }
     g_scale = requested_scale();
     D3D_FEATURE_LEVEL level;
-    HRESULT result = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0, nullptr, 0, D3D11_SDK_VERSION, &g_device.device, &level,
-                                       &g_device.context);
+    HRESULT result = E_FAIL;
+    IDXGIAdapter1* adapter = preferred_adapter();
+    if (adapter) {
+        result = D3D11CreateDevice(adapter, D3D_DRIVER_TYPE_UNKNOWN, nullptr, 0, nullptr, 0, D3D11_SDK_VERSION, &g_device.device, &level,
+                                   &g_device.context);
+        adapter->Release();
+    }
+    if (FAILED(result)) {
+        result = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0, nullptr, 0, D3D11_SDK_VERSION, &g_device.device, &level,
+                                   &g_device.context);
+    }
     if (FAILED(result)) {
         result = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, 0, nullptr, 0, D3D11_SDK_VERSION, &g_device.device, &level,
                                    &g_device.context);
+    }
+    if (SUCCEEDED(result)) {
+        IDXGIDevice* dxgi_device = nullptr;
+        IDXGIAdapter* used = nullptr;
+        DXGI_ADAPTER_DESC description{};
+        if (SUCCEEDED(g_device.device->QueryInterface(__uuidof(IDXGIDevice), reinterpret_cast<void**>(&dxgi_device))) &&
+            SUCCEEDED(dxgi_device->GetAdapter(&used)) && SUCCEEDED(used->GetDesc(&description))) {
+            char name[128]{};
+            WideCharToMultiByte(CP_UTF8, 0, description.Description, -1, name, sizeof name - 1, nullptr, nullptr);
+            log::write("video", "adapter %s (%llu MB dedicated, video.gpu %s)", name, static_cast<unsigned long long>(description.DedicatedVideoMemory >> 20),
+                       settings::text("video.gpu", "WP_GPU").c_str());
+        }
+        if (used) {
+            used->Release();
+        }
+        if (dxgi_device) {
+            dxgi_device->Release();
+        }
     }
     if (FAILED(result) || !create_target() || !create_pipeline()) {
         std::fputs("cannot initialise the D3D11 renderer\n", stderr);

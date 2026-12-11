@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Linux test suites
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v5
+      - name: Install the build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++ cmake ninja-build python3-pip libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev wayland-protocols libdecor-0-dev libegl-dev libgl-dev libpulse-dev libasound2-dev libudev-dev libdbus-1-dev
+      - name: Install the Python test dependency
+        run: python3 -m pip install --break-system-packages numpy
+      - name: Configure
+        run: cmake -S . -B build/out -G Ninja -DCMAKE_BUILD_TYPE=Release
+      - name: Build the disc-free test suites
+        run: cmake --build build/out --target runtime_tests translator_tests
+      - name: Run the test suites
+        run: ctest --test-dir build/out --output-on-failure

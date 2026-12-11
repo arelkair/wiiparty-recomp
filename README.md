@@ -2,7 +2,7 @@
 
 Static recompilation of Wii Party for native PC.
 
-[![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011%20%C2%B7%20x64-0078D4)](https://github.com/arelkair/wiiparty-recomp/releases/latest) [![Linux](https://img.shields.io/badge/Linux-x64%20%C2%B7%20Experimental-E9B53B)](https://github.com/arelkair/wiiparty-recomp/releases/latest) [![PowerPC](https://img.shields.io/badge/PowerPC-Static%20Recompilation-E8860B)](#overview) [![Release](https://img.shields.io/github/v/release/arelkair/wiiparty-recomp?label=Release&color=7B4FE0)](https://github.com/arelkair/wiiparty-recomp/releases/latest) [![Downloads](https://img.shields.io/github/downloads/arelkair/wiiparty-recomp/total?label=Downloads&color=17A2B8)](https://github.com/arelkair/wiiparty-recomp/releases) [![Status](https://img.shields.io/badge/Status-Alpha-C0392B)](#current-state--metrics) [![License](https://img.shields.io/badge/License-GPLv3-2EA44F)](https://github.com/arelkair/wiiparty-recomp?tab=GPL-3.0-1-ov-file) [![macOS](https://img.shields.io/badge/macOS-Planned-8E8E93)](https://github.com/arelkair/wiiparty-recomp#platforms) [![Linux ARM64](https://img.shields.io/badge/Linux-ARM64%20%C2%B7%20Planned-8E8E93)](https://github.com/arelkair/wiiparty-recomp#platforms)
+[![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011%20%C2%B7%20x64-0078D4)](https://github.com/arelkair/wiiparty-recomp/releases/latest) [![Linux](https://img.shields.io/badge/Linux-x64%20%C2%B7%20Experimental-E9B53B)](https://github.com/arelkair/wiiparty-recomp/releases/latest) [![PowerPC](https://img.shields.io/badge/PowerPC-Static%20Recompilation-E8860B)](#overview) [![Release](https://img.shields.io/github/v/release/arelkair/wiiparty-recomp?label=Release&color=7B4FE0)](https://github.com/arelkair/wiiparty-recomp/releases/latest) [![Downloads](https://img.shields.io/github/downloads/arelkair/wiiparty-recomp/total?label=Downloads&color=17A2B8)](https://github.com/arelkair/wiiparty-recomp/releases) [![Status](https://img.shields.io/badge/Status-Alpha-C0392B)](#current-state--metrics) [![License](https://img.shields.io/badge/License-GPLv3-2EA44F)](https://github.com/arelkair/wiiparty-recomp?tab=GPL-3.0-1-ov-file) [![macOS](https://img.shields.io/badge/macOS-Planned-8E8E93)](https://github.com/arelkair/wiiparty-recomp#platforms) [![Linux ARM64](https://img.shields.io/badge/Linux-ARM64%20%C2%B7%20Planned-8E8E93)](https://github.com/arelkair/wiiparty-recomp#platforms) [![CI](https://github.com/arelkair/wiiparty-recomp/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/arelkair/wiiparty-recomp/actions/workflows/ci.yml)
 
 > [!IMPORTANT]
 > This repository and its releases contain no Nintendo code, no game assets and no game files. You need your own legally obtained copy of the Europe (SUPP01) or USA (SUPE01) disc; Japan (SUPJ01) is experimental. The launcher only downloads the build tools, the translation runs on your PC against your own disc, and nothing from the game is ever uploaded. The repository does hold analysis tables (function addresses and names) that the translator needs; they contain no game code.
@@ -34,7 +34,7 @@ Tracked in `games/wiiparty/analysis/progress.csv`:
 | **Audio Pipeline** | **100%** | Recompiled AX microcode; its output matches Dolphin's sample for sample on the title music; Wii Remote speaker sound is played. |
 | **Game Flow** | **90%** | A full 17-round Board Game Island game; every Free Play minigame played by hand, all 79 without faults. |
 | **Input System** | **80%** | Emulated Wii Remote over emulated Bluetooth; keyboard, mouse, up to four gamepads and real Wii Remotes; an optional window on the minigame explanation screens lists the PC key of each button. |
-| **PC Features** | **80%** | Single-file launcher, Mii file loading, in-game options menu (Esc or F10), key bindings, controls window, save backups, custom textures; ultrawide and online are still planned. |
+| **PC Features** | **80%** | Single-file launcher, Mii file loading, in-game options menu (Esc or F10), key bindings, controls window, save backups, custom textures, Discord Rich Presence; ultrawide and online are still planned. |
 
 ### Known Limitations
 
@@ -53,7 +53,7 @@ Tracked in `games/wiiparty/analysis/progress.csv`:
 > Windows Defender may flag the launcher as a false positive, because it is not code-signed. Compare the file with the SHA-256 listed on the release, and add an exclusion for the install folder instead of turning the antivirus off. The full source code of the launcher is in this repository.
 
 > [!TIP]
-> Press Esc or F10 while you play to open the options menu: internal resolution, full screen, key bindings and custom textures. The Controls page of the launcher shows the PC key of every button.
+> Press Esc or F10 while you play to open the options menu: internal resolution, full screen, key bindings, custom textures and Discord Rich Presence (on by default, and it can be turned off there). The Controls page of the launcher shows the PC key of every button.
 
 The launcher downloads any missing build tools from their official sites and checks each one against its published SHA-256. Nothing from the game is downloaded and nothing leaves your computer.
 
@@ -172,6 +172,8 @@ cmake -S . -B build/out -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build/out --target wiiparty
 ./build/out/wiiparty
 ```
+
+The second `python recompiler/recomp.py` run re-lifts the main executable with the DOL call targets that `recomp_rel.py` wrote to `build/wiiparty/symbols/module_targets.csv`, so the modules' calls into the main executable become direct.
 
 The launcher builds with the same compiler; CMake downloads its libraries:
 

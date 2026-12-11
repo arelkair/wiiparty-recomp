@@ -1,0 +1,55 @@
+{
+  "$schema": "https://recomp.fyi/schema/v1.json",
+  "game": "Wii Party",
+  "wikidata": "Q1200921",
+  "system": "Wii",
+  "type": "recomp",
+  "original": [
+    {
+      "region": "Europe",
+      "serial": "SUPP01",
+      "sha1": "93b41984897b3f1622dcf56a56d89b56a85bb47f"
+    },
+    {
+      "region": "USA",
+      "serial": "SUPE01"
+    },
+    {
+      "region": "Japan",
+      "serial": "SUPJ01"
+    }
+  ],
+  "project": "Wii Party Recomp",
+  "status": "playable",
+  "targets": [
+    "Windows",
+    "Linux"
+  ],
+  "toolchain": "custom (in-repo PowerPC/DSP recompiler)",
+  "approach": "Static recompilation of the PowerPC code to C++, with the game and SDK code running translated over reimplemented hardware (Direct3D 11 GPU, recompiled DSP audio, Bluetooth, IOS)",
+  "started": "2026-09-19",
+  "maintainers": [
+    {
+      "name": "arelkair",
+      "link": "https://github.com/arelkair"
+    }
+  ],
+  "links": [
+    {
+      "label": "Website",
+      "url": "https://wiipartyrecomp.arelkair.dev/"
+    }
+  ],
+  "help": [
+    "Testing on macOS",
+    "Testing on Linux",
+    "Testing the install on different PCs",
+    "Checking minigames and reporting faults"
+  ],
+  "tags": [
+    "wii",
+    "powerpc",
+    "static-recompilation"
+  ],
+  "notes": "Alpha (v0.1.29-alpha). The main executable and all 115 code modules are translated to C++ and build into a native Windows or Linux program; the game's own audio microcode is recompiled too. A full game of Board Game Island plays from start to finish, and every Free Play minigame has been played by hand, all 79 without faults. Runs at 60 fps (PAL60) at up to 6x resolution with keyboard, mouse and up to four gamepads. A launcher that updates itself builds the game from the user's own PAL or NTSC-U disc (Japan experimental) in about 10 minutes; an offline pack and a Linux AppImage are available. The sha1 in the Europe entry is the main executable the launcher identifies the disc by, format independent. Next: Linux testing beyond Ubuntu under WSL, macOS, ultrawide support, online play and the remaining modes."
+}

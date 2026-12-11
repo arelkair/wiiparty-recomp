@@ -26,6 +26,9 @@ const Option kBaseOptions[] = {
     {"video.fullscreen", "0"},
     {"video.copy_filter", "1"},
     {"video.copy_wait", "0"},
+#ifdef _WIN32
+    {"video.gpu", "auto"},
+#endif
     {"video.dump_textures", "0"},
     {"video.custom_textures", "1"},
     {"input.gamepads", "1"},
