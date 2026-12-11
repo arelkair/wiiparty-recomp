@@ -39,6 +39,7 @@ const Option kBaseOptions[] = {
     {"input.wake_on_mouse", "1"},
     {"input.hide_cursor", "0"},
     {"input.controls_hint", "0"},
+    {"input.button_prompts", "0"},
     {"input.player1_keyboard_only", "0"},
     {"input.ignored_gamepads", ""},
     {"input.gamepad_players", ""},

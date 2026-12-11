@@ -29,6 +29,7 @@
 #include "wp/gx_state.h"
 #include "wp/input.h"
 #include "wp/ios.h"
+#include "wp/button_prompts.h"
 #include "wp/keymap.h"
 #include "wp/mii.h"
 #include "wp/present_layout.h"
@@ -1164,6 +1165,51 @@ void test_live_settings() {
     std::remove(path);
 }
 
+void save_menu_png(const wp::options::Image& image, const std::string& path);
+
+void test_button_prompts() {
+    using wp::keymap::Action;
+    wp::keymap::Bindings bindings = wp::keymap::defaults();
+    CHECK(wp::button_prompts::prompt_for(bindings, Action::A).mouse == 0);
+    CHECK(wp::button_prompts::prompt_for(bindings, Action::B).mouse == 1);
+    wp::options::KeyPrompt one = wp::button_prompts::prompt_for(bindings, Action::One);
+    CHECK(one.mouse < 0 && one.label == "1");
+    bindings.codes[static_cast<size_t>(Action::A)] = {0x20, 0x0D};
+    CHECK(wp::button_prompts::prompt_for(bindings, Action::A).label == "Space");
+    bindings.codes[static_cast<size_t>(Action::B)] = {0x08};
+    CHECK(wp::button_prompts::prompt_for(bindings, Action::B).label == "Bksp");
+    bindings.codes[static_cast<size_t>(Action::Two)].clear();
+    wp::options::KeyPrompt none = wp::button_prompts::prompt_for(bindings, Action::Two);
+    CHECK(none.mouse < 0 && none.label.empty());
+    CHECK(wp::button_prompts::short_name("LeftShift") == "Shift" && wp::button_prompts::short_name("Q") == "Q");
+    uint8_t blank[32 * 36 * 4] = {};
+    std::vector<uint32_t> pixels;
+    uint32_t width = 0;
+    uint32_t height = 0;
+    CHECK(!wp::button_prompts::replace(blank, sizeof blank, 32, 36, 6, pixels, width, height));
+    CHECK(wp::options::render_key_prompt({}, 32, 32).pixels.empty());
+    const char* prefix = std::getenv("WP_PROMPT_PNG");
+    std::vector<std::pair<wp::options::KeyPrompt, std::string>> samples = {
+        {{"", 0}, "mouse_left"}, {{"", 1}, "mouse_right"}, {{"", 2}, "mouse_middle"}, {{"Space", -1}, "space"}, {{"1", -1}, "one"}, {{"Bksp", -1}, "bksp"}};
+    for (const auto& [prompt, name] : samples) {
+        wp::options::Image image = wp::options::render_key_prompt(prompt, 128, 144);
+        CHECK(image.width == 128 && image.height == 144 && image.pixels.size() == 128u * 144u);
+        if (image.pixels.empty()) {
+            continue;
+        }
+        CHECK((image.pixels[0] >> 24) == 0);
+        CHECK((image.pixels[64 * 128 + 64] >> 24) == 255);
+        size_t ink = 0;
+        for (uint32_t pixel : image.pixels) {
+            ink += (pixel & 0xFFFFFF) == 0x55555C || (pixel & 0xFFFFFF) == 0xD4146F;
+        }
+        CHECK(ink > 100);
+        if (prefix) {
+            save_menu_png(image, std::string(prefix) + "_" + name + ".png");
+        }
+    }
+}
+
 void test_controls_hint() {
     for (wp::ui::Language language : {wp::ui::Language::English, wp::ui::Language::Spanish, wp::ui::Language::Galician, wp::ui::Language::Turkish}) {
         wp::ui::set_language(language);
@@ -1749,6 +1795,7 @@ int main() {
     test_live_settings();
     test_options_menu();
     test_controls_hint();
+    test_button_prompts();
     test_mii_database();
     test_pad_motion();
     test_options_repeat_and_layout();
