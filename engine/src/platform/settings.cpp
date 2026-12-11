@@ -52,6 +52,7 @@ const Option kBaseOptions[] = {
     {"audio.mute", "0"},
     {"audio.wiimote_speaker", "1"},
     {"saves.backups", "5"},
+    {"online.enabled", "0"},
 };
 
 const std::vector<Option>& options() {
@@ -206,7 +207,7 @@ void store(const char* key, const std::string& value) {
 std::vector<std::string> keys() {
     std::vector<std::string> result;
     for (const Option& option : kBaseOptions) {
-        if (option.key != "input.ignored_gamepads" && option.key != "input.gamepad_players") {
+        if (option.key != "input.ignored_gamepads" && option.key != "input.gamepad_players" && option.key != "online.enabled") {
             result.push_back(option.key);
         }
     }
