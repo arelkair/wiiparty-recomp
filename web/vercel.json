@@ -1,6 +1,7 @@
 {
   "cleanUrls": true,
   "trailingSlash": false,
+  "ignoreCommand": "git diff --quiet \"${VERCEL_GIT_PREVIOUS_SHA:-HEAD^}\" HEAD -- \"$(git rev-parse --show-toplevel)/web\"; test $? -eq 0",
   "headers": [
     {
       "source": "/(.*)",
