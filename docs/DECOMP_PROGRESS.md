@@ -1499,6 +1499,12 @@ Build cost: each addition of a replaced function regenerates `functions.h` and r
 - Release files: the Windows launcher, the offline pack and the sources zip were built on Windows; the AppImage was built on Debian 11 in WSL2 (needs glibc 2.29). The release notes are in `build/RELEASE_NOTES_v0.1.20-alpha.md` (not committed).
 - The EFB copy change is not measured in game yet (no integrated GPU available when it was written).
 
+## Version 0.1.30-alpha (2026-12-14)
+
+- Build 2612-039 (game and launcher).
+- Fixed: every clean install with 0.1.28-alpha and 0.1.29-alpha stopped at 39 %, in the configure step after the translation. `tests/CMakeLists.txt` compiles `launcher/src/determinism_judge.cpp`, which `launcher/cmake/embed.cmake` did not pack into the source the launcher installs. The judge and its header are now in the payload. Found from the install log posted on issue #10. Building from a repository checkout hid it: before a release, configure and build the unpacked payload, not the repository.
+- Also in this version, merged after 0.1.29: GPU choice on hybrid laptops, PC key icons on instruction screens (off by default) and experimental LAN rooms (hidden unless Online play is on).
+
 ## Version 0.1.29-alpha (2026-12-07)
 
 - Build 2612-038 (game and launcher).
