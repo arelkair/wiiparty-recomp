@@ -115,6 +115,17 @@ The launcher uses TCP to distribute an authenticated roster, then passes it to t
 
 Windows loopback tests covered four lobby slots, the handoff of the host’s match settings, the expiration of a silent connection, and joining and starting while another connection was silent. Earlier tests ran two headless game processes on one PC, including simulated packet loss and latency. A short manual check between two Windows PCs over Hamachi created and joined a room and started the match on both PCs, which were closed again right away; the match was not played through and the logs were not inspected. Longer play over a mesh VPN, three or four PCs and four game processes remain untested. A manual windowed session on one Windows PC (2026-12-07, build of `dfcc465`) ran two game processes over loopback with the same handoff variables the room passes (four-frame delay, English, PAL60), each window controlled by hand: both logs show all 50 state hash checks agreeing up to frame 6000 (about 100 seconds, from the menus into module `mr001`) and both processes closed normally. The processes were started directly rather than through the launcher room, and no minigame was played.
 
+## Invitation code
+
+There is one format, in `engine/src/net/invite.cpp`, used by the launcher rooms and by the development transport. A code is `WPI1-` followed by 72 characters in groups of six; case does not matter and `O`, `I` and `L` are read as `0` and `1`. It holds a kind, an IPv4 address, a port, the match language, the 50 or 60 Hz choice and a 32-byte secret, plus a 4-byte check, so a mistyped or truncated code is refused before any connection is attempted.
+
+The kind says what the code opens, and a code of the wrong kind is refused with a message that says where to use it:
+
+- **Room** (launcher **Multiplayer** page): the address and port are the host's room, and the secret is the room credential from which the game secret of the match is derived. The language and the 50 or 60 Hz choice only repeat the host's settings; each game uses the roster that the host sends.
+- **Direct** (`WP_NET_HOST` prints one and `WP_NET_INVITE` takes it): the address and port are the host's game UDP socket and the secret is the game secret. Two instances only, for development.
+
+Codes from 0.1.30-alpha that start with `WP1-` are not accepted any more; they lived only as long as their room.
+
 ## Plan
 
 1. **Determinism harness.** A virtual time mode (`WP_DETERMINISTIC`) and a per-second hash of guest memory in the log. Run the same scripted input twice and compare. Fix each divergence until the hashes match for ten minutes of play. This stage decides the real cost of the rest.

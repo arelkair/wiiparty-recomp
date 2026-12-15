@@ -50,6 +50,7 @@ find_package(Threads REQUIRED)
 add_library(wp_lan_lobby STATIC
     src/lan_lobby.cpp
     ${WP_ENGINE}/src/net/crypto.cpp
+    ${WP_ENGINE}/src/net/invite.cpp
     ${WP_ENGINE}/../third_party/monocypher/monocypher.c)
 target_include_directories(wp_lan_lobby PUBLIC src PRIVATE ${WP_ENGINE}/include ${WP_ENGINE}/../third_party/monocypher)
 target_link_libraries(wp_lan_lobby PRIVATE Threads::Threads)
@@ -61,6 +62,7 @@ include(CTest)
 if(BUILD_TESTING)
     add_executable(lan_lobby_test tests/lan_lobby_test.cpp)
     target_link_libraries(lan_lobby_test PRIVATE wp_lan_lobby)
+    target_include_directories(lan_lobby_test PRIVATE ${WP_ENGINE}/include)
     add_test(NAME lan_lobby_test COMMAND lan_lobby_test)
 endif()
 

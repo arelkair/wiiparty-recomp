@@ -953,6 +953,27 @@ void test_invite() {
     wp::invite::Invite other = invite;
     other.port = 0;
     CHECK(!wp::invite::decode(wp::invite::encode(other), back));
+    CHECK(wp::invite::decode(code, back) && back.kind == wp::invite::Kind::Direct);
+    wp::invite::Invite room = invite;
+    room.kind = wp::invite::Kind::Room;
+    std::string room_code = wp::invite::encode(room);
+    CHECK(room_code != code && room_code.size() == code.size());
+    CHECK(wp::invite::decode(room_code, back) && back.kind == wp::invite::Kind::Room && std::memcmp(back.secret, invite.secret, 32) == 0);
+    wp::invite::Invite third = invite;
+    third.kind = static_cast<wp::invite::Kind>(3);
+    CHECK(!wp::invite::decode(wp::invite::encode(third), back));
+#ifdef _WIN32
+    _putenv_s("WP_NET_INVITE", room_code.c_str());
+#else
+    setenv("WP_NET_INVITE", room_code.c_str(), 1);
+#endif
+    std::string message;
+    CHECK(wp::invite::apply_environment(message) == -1 && message.find("launcher room") != std::string::npos);
+#ifdef _WIN32
+    _putenv_s("WP_NET_INVITE", "");
+#else
+    unsetenv("WP_NET_INVITE");
+#endif
 }
 
 void test_determinism_judge() {

@@ -1,4 +1,5 @@
 #include "lan_lobby.h"
+#include "wp/invite.h"
 
 #include <algorithm>
 #include <chrono>
@@ -130,10 +131,25 @@ int main() {
     const unsigned host_port = std::stoul(host_address.substr(host_address.find(':') + 1));
     const uint16_t first_guest_port = host_port >= 41272 && host_port <= 41275 ? 41276 : 41272;
 
-    std::string invalid = open_room.invite;
-    invalid.back() = invalid.back() == '0' ? '1' : '0';
-    extra.join(invalid, first_guest_port, kBuild);
-    check(wait_for(extra, Status::Error).status == Status::Error && host.snapshot().players.size() == 1, "reject incorrect room secret");
+    wp::invite::Invite wrong_secret;
+    check(wp::invite::decode(open_room.invite, wrong_secret) && wrong_secret.kind == wp::invite::Kind::Room, "room code uses the shared format");
+    check(wrong_secret.language == 2 && wrong_secret.pal60 == 0 && wrong_secret.port == host_port, "room code carries the host match settings");
+    wrong_secret.secret[0] ^= 1;
+    extra.join(wp::invite::encode(wrong_secret), first_guest_port, kBuild);
+    Snapshot rejected = wait_for(extra, Status::Error);
+    check(rejected.status == Status::Error && rejected.error != lan_lobby::Error::InvalidInvite && host.snapshot().players.size() == 1, "reject incorrect room secret");
+
+    std::string damaged = open_room.invite;
+    damaged.back() = damaged.back() == '0' ? '1' : '0';
+    extra.join(damaged, first_guest_port, kBuild);
+    Snapshot damaged_result = wait_for(extra, Status::Error);
+    check(damaged_result.status == Status::Error && damaged_result.error == lan_lobby::Error::InvalidInvite, "reject a damaged code");
+
+    wp::invite::Invite direct = wrong_secret;
+    direct.kind = wp::invite::Kind::Direct;
+    extra.join(wp::invite::encode(direct), first_guest_port, kBuild);
+    Snapshot direct_result = wait_for(extra, Status::Error);
+    check(direct_result.status == Status::Error && direct_result.error == lan_lobby::Error::InvalidInvite, "reject a code that is not for a room");
 
     extra.join(open_room.invite, first_guest_port, "test 2");
     Snapshot mismatch = wait_for(extra, Status::Error);

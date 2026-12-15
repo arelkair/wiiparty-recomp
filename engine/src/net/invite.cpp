@@ -76,7 +76,7 @@ bool is_space(char c) {
 
 std::string encode(const Invite& invite) {
     uint8_t data[kTotal];
-    data[0] = 1;
+    data[0] = static_cast<uint8_t>(invite.kind);
     std::memcpy(data + 1, invite.address, 4);
     data[5] = static_cast<uint8_t>(invite.port >> 8);
     data[6] = static_cast<uint8_t>(invite.port);
@@ -158,10 +158,11 @@ bool decode(const std::string& text, Invite& invite) {
     }
     uint8_t expected[kCheck];
     checksum(data, expected);
-    if (std::memcmp(expected, data + kPayload, kCheck) != 0 || data[0] != 1) {
+    if (std::memcmp(expected, data + kPayload, kCheck) != 0 || (data[0] != static_cast<uint8_t>(Kind::Direct) && data[0] != static_cast<uint8_t>(Kind::Room))) {
         return false;
     }
     Invite parsed;
+    parsed.kind = static_cast<Kind>(data[0]);
     std::memcpy(parsed.address, data + 1, 4);
     parsed.port = static_cast<uint16_t>((data[5] << 8) | data[6]);
     parsed.language = data[7];
@@ -193,6 +194,10 @@ int apply_environment(std::string& message) {
     if (join) {
         if (!decode(join, invite)) {
             message = "net: the invitation code is not valid (check that it was copied completely)";
+            return -1;
+        }
+        if (invite.kind != Kind::Direct) {
+            message = "net: this code is for a launcher room; join it from the Multiplayer page of the launcher";
             return -1;
         }
         std::snprintf(address, sizeof address, "%u.%u.%u.%u:%u,0.0.0.0:0", invite.address[0], invite.address[1], invite.address[2], invite.address[3], invite.port);

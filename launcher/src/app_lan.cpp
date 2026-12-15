@@ -176,7 +176,7 @@ void App::multiplayer_page(float width) {
         });
         inset_separator(width);
         row(width, t.mp_join_label, t.mp_join_detail, 330.0f, 36.0f, [&] {
-            field(220.0f, [&] { ImGui::InputTextWithHint("##invite", "WP1-...", lan_invite_, sizeof lan_invite_); });
+            field(220.0f, [&] { ImGui::InputTextWithHint("##invite", "WPI1-...", lan_invite_, sizeof lan_invite_); });
             ImGui::SameLine(0, px(10));
             if (ui::button(t.mp_join, Kind::Secondary, 100.0f, valid_port && *lan_invite_)) {
                 lan_error_.clear();

@@ -1,5 +1,11 @@
 # Decomp progress
 
+## Invitation codes
+
+- The launcher rooms and the development transport now share one invitation code (`wp::invite`, `WPI1-...`). Before, the room code of 0.1.30-alpha was a second format (`WP1-host:port-secret`, hexadecimal, no check) written in `launcher/src/lan_lobby.cpp`. The code now carries a kind (room or direct), so a room code pasted into `WP_NET_INVITE` and a direct code pasted into the launcher are both refused with a clear message, and a damaged code is refused by its check instead of at the handshake. See the invitation code section of `docs/ONLINE_DESIGN.md`.
+- Codes of 0.1.30-alpha (`WP1-`) are no longer accepted; a room never outlives its launcher session.
+- Verified on Windows: the runtime tests (round trip of both kinds, damaged and unknown-kind codes, a room code refused by `WP_NET_INVITE`) and the lobby test (shared format, host match settings inside the code, wrong secret refused at the handshake, damaged code, direct code) pass; the launcher builds. Not verified: a match played between two game processes started through the launcher room with the new code, and the join field with a pasted code in the window.
+
 ## PC keys on instruction screens
 
 - New setting `input.button_prompts` (default off; launcher Settings, F10 menu, `WP_BUTTON_PROMPTS`). The A, B, 1 and 2 icons that the instruction layouts draw (`a_button`, `b_button`, `1_button`, `2_button` in `layout/inst/cont*.arc`, `telop_vibration.arc` and the menu `common.arc`, six textures in all) are recognised by size, format and the XXH64 of their data, and replaced by a keycap drawn at four times their size with the key bound to that button. A mouse button bound to it wins over keys and is drawn as a mouse with the button highlighted. The replacement only changes the GPU texture, so guest memory and the deterministic online mode are not affected. A key binding change rebuilds the icons. While a gamepad is connected for player 1 (`gamepad::connected(0)`), the original icons are kept, since the player may be pressing the pad's buttons; the icons come back when it is disconnected.

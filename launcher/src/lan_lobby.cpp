@@ -26,6 +26,7 @@
 #endif
 
 #include "wp/crypto.h"
+#include "wp/invite.h"
 
 namespace lan_lobby {
 
@@ -50,7 +51,6 @@ constexpr size_t kMaxPendingPeers = 16;
 constexpr auto kIoTimeout = 3s;
 constexpr auto kRoomTimeout = 10min;
 constexpr uint8_t kProtocol[] = {'W', 'P', 'L', 3};
-constexpr char kInvitePrefix[] = "WP1-";
 constexpr size_t kEndpointSize = 6;
 constexpr size_t kNonceSize = 16;
 constexpr size_t kRosterHeaderSize = 6;
@@ -245,31 +245,32 @@ std::string hex(const Key& key) {
     return result;
 }
 
-bool parse_invite(std::string_view invite, Endpoint& host, Key& key) {
-    constexpr auto whitespace = " \t\r\n";
-    size_t first = invite.find_first_not_of(whitespace);
-    if (first == invite.npos) {
-        return false;
+bool parse_invite(std::string_view text, Endpoint& host, Key& key) {
+    std::string copy(text);
+    wp::invite::Invite invite;
+    bool okay = wp::invite::decode(copy, invite) && invite.kind == wp::invite::Kind::Room;
+    crypto::wipe(copy.data(), copy.size());
+    if (okay) {
+        char address[16];
+        std::snprintf(address, sizeof address, "%u.%u.%u.%u", invite.address[0], invite.address[1], invite.address[2], invite.address[3]);
+        okay = endpoint(address, invite.port, host);
+        std::copy_n(invite.secret, key.size(), key.begin());
     }
-    invite = invite.substr(first, invite.find_last_not_of(whitespace) - first + 1);
-    constexpr size_t prefix_size = sizeof kInvitePrefix - 1;
-    if (invite.substr(0, prefix_size) != kInvitePrefix || invite.size() > 90) {
-        return false;
-    }
-    size_t colon = invite.find(':', prefix_size);
-    size_t separator = invite.find('-', prefix_size);
-    if (colon == invite.npos || separator == invite.npos || separator <= colon + 1 || invite.size() - separator - 1 != key.size() * 2) {
-        return false;
-    }
-    const char* end = invite.data() + separator;
-    unsigned port = 0;
-    auto parsed = std::from_chars(invite.data() + colon + 1, end, port);
-    std::string secret(invite.substr(separator + 1));
-    bool okay = parsed.ec == std::errc{} && parsed.ptr == end && port > 0 && port <= UINT16_MAX &&
-                endpoint(invite.substr(prefix_size, colon - prefix_size), static_cast<uint16_t>(port), host) &&
-                crypto::parse_secret(secret.c_str(), key.data());
-    crypto::wipe(secret.data(), secret.size());
+    crypto::wipe(&invite, sizeof invite);
     return okay;
+}
+
+std::string make_invite(const Endpoint& room, const Key& key, const MatchSettings& match) {
+    wp::invite::Invite invite;
+    invite.kind = wp::invite::Kind::Room;
+    std::memcpy(invite.address, &room.address.sin_addr, sizeof invite.address);
+    invite.port = ntohs(room.address.sin_port);
+    invite.language = match.language;
+    invite.pal60 = match.pal60 ? 1 : 0;
+    std::copy(key.begin(), key.end(), invite.secret);
+    std::string text = wp::invite::encode(invite);
+    crypto::wipe(&invite, sizeof invite);
+    return text;
 }
 
 bool read_address(const Socket& socket, Endpoint& endpoint) {
@@ -685,7 +686,7 @@ void Lobby::host_worker(std::string ip, uint16_t port, uint64_t build, MatchSett
         publish(error(Error::NoRandom));
         return;
     }
-    std::string invite = std::string(kInvitePrefix) + address_text(local) + '-' + hex(room_key);
+    std::string invite = make_invite(local, room_key, match);
     std::vector<Peer> peers;
     std::list<PendingPeer> pending_peers;
     auto room = roster(local, peers);
