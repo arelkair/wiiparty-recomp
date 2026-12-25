@@ -367,7 +367,13 @@ bool Process::start(const std::string& program, const std::vector<std::string>& 
         if (low_priority) {
             setpriority(PRIO_PROCESS, 0, 5);
         }
-        execve(program.c_str(), argv.data(), environ);
+        execvp(program.c_str(), argv.data());
+        const char* reason = std::strerror(errno);
+        for (const char* part : {"cannot run ", program.c_str(), ": ", reason, "\n"}) {
+            if (write(2, part, std::strlen(part)) < 0) {
+                break;
+            }
+        }
         _exit(127);
     }
     close(ends[1]);
