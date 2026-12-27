@@ -22,25 +22,26 @@ No game files are distributed. The launcher builds the game on your PC from your
 
 ## Current State & Metrics
 
-The game runs at a locked **60 fps** (PAL60) at up to 6x the console's resolution, using about 1.5 CPU threads and about 600 MB of RAM.
+On the development PC (Ryzen 5 7600X, Radeon RX 9070) the game holds **60 fps** (PAL60) at the default resolution, using about 1.5 CPU threads and about 600 MB of RAM. Internal resolution can be scaled up to 6x on faster GPUs, and other PCs may be slower; see Known Limitations.
 
 Tracked in `games/wiiparty/analysis/progress.csv`:
 
 | Component | Progress | Basis |
 | :--- | :--- | :--- |
-| **Recompilation Toolchain** | **100%** | The DOL and all 115 REL modules translate and build; every instruction kind the game uses is checked by 4,152 tests against an independent model. |
+| **Recompilation Toolchain** | **100%** | The DOL and all 115 REL modules translate and build; 4,152 tests check 180 instruction kinds against an independent model (all kinds the game uses except unconditional branches and runtime-handled system instructions). |
 | **System Runtime** | **100%** | OS, threads, interrupts, IPC, DVD, NAND, Bluetooth, the EXI bus, the SI ports, the GPU command FIFO and the pixel engine interrupts work, with no known unemulated parts. |
-| **Graphics (GX to D3D11)** | **100%** | Menus, text, 3D models, lit Miis, TEV, indirect textures, fog and EFB copies; no known fault in any minigame. |
+| **Graphics (GX to Direct3D 11 and OpenGL)** | **100%** | Direct3D 11 on Windows and OpenGL 4.1 on Linux; menus, text, 3D models, lit Miis, TEV, indirect textures, fog and EFB copies; no known fault in any minigame. |
 | **Audio Pipeline** | **100%** | Recompiled AX microcode; its output matches Dolphin's sample for sample on the title music; Wii Remote speaker sound is played. |
 | **Game Flow** | **90%** | A full 17-round Board Game Island game; every Free Play minigame played by hand, all 79 without faults. |
-| **Input System** | **80%** | Emulated Wii Remote over emulated Bluetooth; keyboard, mouse, up to four gamepads and real Wii Remotes; an optional window on the minigame explanation screens lists the PC key of each button. |
-| **PC Features** | **80%** | Single-file launcher, Mii file loading, in-game options menu (Esc or F10), key bindings, controls window, save backups, custom textures, Discord Rich Presence; ultrawide and online are still planned. |
+| **Input System** | **80%** | Emulated Wii Remote over emulated Bluetooth; keyboard, mouse, up to four gamepads and real Wii Remotes; optional controls window and PC-key icons on the instruction screens. |
+| **PC Features** | **80%** | Single-file launcher, Mii file loading, in-game options menu (Esc or F10), key bindings, controls window, save backups, custom textures, Discord Rich Presence; ultrawide is still planned. |
 
 ### Known Limitations
 
 - The modes other than Board Game Island and Free Play have been tried but not played through in full.
 - Real Wii Remotes paired with the PC are used by the game, but pointing with a physical sensor bar has not been tested.
 - Some PCs reach less than 60 fps on the Board Game Island and in minigames; performance work is in progress.
+- Online play is not part of the project. Wii Party has no official online mode, and adding native online play to the recomp would require rewriting the game flow and lockstep networking, which is out of scope. The hidden **Online play** switch in launcher Settings exposes unfinished experimental LAN rooms, not a supported online mode.
 - The launcher is not code-signed, so Windows Defender may flag it as a false positive. Every release lists its SHA-256 on GitHub, and the source code of the launcher is in this repository.
 
 ## Installing
@@ -55,7 +56,7 @@ Tracked in `games/wiiparty/analysis/progress.csv`:
 > [!TIP]
 > Press Esc or F10 while you play to open the options menu: internal resolution, full screen, key bindings, custom textures and Discord Rich Presence (on by default, and it can be turned off there). The Controls page of the launcher shows the PC key of every button.
 
-The launcher downloads any missing build tools from their official sites and checks each one against its published SHA-256. Nothing from the game is downloaded and nothing leaves your computer.
+On Windows the launcher downloads any missing build tools from their official sites and checks each one against its published SHA-256. On Linux it downloads nodtool, and CMake fetches and builds SDL3 when the system has no SDL3 development package. No game data is downloaded or uploaded. The launcher checks GitHub for updates (unless offline mode or update checks are off), and Discord Rich Presence is on by default and can be turned off.
 
 **Verify your download:** every release lists the SHA-256 of each file next to it, and from v0.1.23-alpha it also carries `SHA256SUMS.txt`. In PowerShell, `Get-FileHash wiipartyrecomp-launcher.exe` prints the hash to compare; on Linux, `sha256sum -c SHA256SUMS.txt` checks every file that is in the same folder.
 
@@ -75,9 +76,9 @@ The launcher downloads any missing build tools from their official sites and che
    - Fedora: `sudo dnf install gcc-c++ cmake ninja-build python3 curl libX11-devel libXext-devel libXrandr-devel libXcursor-devel libXi-devel libXScrnSaver-devel libXtst-devel libxkbcommon-devel wayland-devel wayland-protocols-devel libdecor-devel mesa-libEGL-devel mesa-libGL-devel pulseaudio-libs-devel alsa-lib-devel systemd-devel dbus-devel`
    - Arch: `sudo pacman -S --needed gcc cmake ninja python curl sdl3`
 2. Download `wiipartyrecomp-launcher-x86_64.AppImage`, make it executable (`chmod +x wiipartyrecomp-launcher-x86_64.AppImage`, or Properties > Permissions in your file manager) and open it.
-3. Choose your disc and press **Install**, then **Play**. The launcher downloads only nodtool; the game is installed in `~/.local/share/WiiPartyRecomp`.
+3. Choose your disc and press **Install**, then **Play**. The launcher downloads nodtool, and CMake downloads and builds SDL3 when your system does not provide it; the game is installed in `~/.local/share/WiiPartyRecomp`.
 
-The launcher needs glibc 2.30 or newer (Ubuntu 20.04, Debian 11, Fedora 32 or later; the AppImage is built on Debian 11), the build needs GCC 10 or newer, and the game needs OpenGL 4.1. The Linux version has been tested on Ubuntu 24.04 only (under WSL); reports from other distributions, desktops and graphics cards are very welcome.
+The launcher needs glibc 2.30 or newer (Ubuntu 20.04, Debian 11, Fedora 32 or later; the AppImage is built on Debian 11), the build needs GCC 10 or newer, and the game needs OpenGL 4.1. The Linux version has been tested on Ubuntu 24.04 under WSL and reported working on CachyOS; reports from other distributions, desktops and graphics cards are very welcome.
 
 The build runs once, at low priority, with as many parallel jobs as your memory allows. Updating to a newer launcher rebuilds the game and keeps your saves and settings.
 
@@ -109,19 +110,18 @@ Every key can be changed on the launcher's **Controls** page or in `games/wiipar
 | Stage | When it is reached |
 | :--- | :--- |
 | **Alpha** (current) | The game runs from start to finish, with known bugs and features still missing. |
-| **Beta** | No known crashes; the known graphics faults in `docs/MINIGAMES.md` are fixed; the install works on several different PCs; and players have reported every mode and minigame as working or with only the faults listed in `docs/MINIGAMES.md`. |
+| **Beta** | No known crashes; the install works on several different PCs; every Free Play minigame has been confirmed working on current builds; and players have reported every other mode as working or with only documented limitations. |
 | **1.0** | No known bugs, overall progress around 95%, and a period of use by players without serious problems. |
 
 **Help us test.** The minigames were all played in September on early builds, and the project changes quickly. If you play, please tell us how a minigame or a mode worked, even when everything was fine, with the [minigame report](https://github.com/arelkair/wiiparty-recomp/issues/new?template=minigame_report.yml). For crashes, slowdowns and visual problems use the [bug report](https://github.com/arelkair/wiiparty-recomp/issues/new?template=bug_report.yml) and attach `logs/game.log`.
 
-The project's scope is the original game, faithful and optimized.
+The project's scope is the original game, faithful and optimized. This is a 1:1 recompilation: it does not plan an online mode.
 
 ### Planned features
 
 | Feature | Notes |
 | :--- | :--- |
 | **Ultrawide support** | Wider-than-16:9 windows without stretching the picture. Not started. |
-| **Online play with friends** | Enable **Online play** in launcher Settings to try experimental LAN rooms for two to four players. Internet play over a shared mesh VPN has only had a short check (Hamachi, two Windows PCs). A fourth, green **Online** button next to the three buttons at the bottom of the main menu is planned. Players connect directly and exchange inputs in lockstep. |
 
 The launcher has a Miis page that links an online Mii editor and loads the Wii Mii files made with it (.mii files or a Wii Mii database) into the console Miis the game lists, up to 100. A Mii editor of its own is not planned.
 
@@ -140,8 +140,8 @@ The launcher has a Miis page that links an online Mii editor and loads the Wii M
 ### Platforms
 
 - **Windows 10 and 11:** supported.
-- **Linux:** experimental. The launcher is an AppImage and the game plays with an OpenGL renderer, keyboard, mouse, audio, the Esc or F10 menu and custom texture packs (tested on Ubuntu 24.04; gamepad support is built in but not yet tested there). **Help wanted:** Linux testers with different GPUs and desktops, please open an issue or a discussion.
-- **macOS:** planned after Linux. **Help wanted:** if you have a Mac and would like to test builds in the future, please open an issue or a discussion.
+- **Linux:** experimental. The launcher is an AppImage and the game plays with an OpenGL renderer, keyboard, mouse, audio, the Esc or F10 menu and custom texture packs (tested on Ubuntu 24.04 under WSL and reported working on CachyOS; gamepad support is built in but not yet tested there). **Help wanted:** Linux testers with different GPUs and desktops, please open an issue.
+- **macOS:** planned after Linux. **Help wanted:** if you have a Mac and would like to test builds in the future, please open an issue.
 - **Linux ARM64:** planned. The game is built for x86_64 today.
 
 ## Repository Layout

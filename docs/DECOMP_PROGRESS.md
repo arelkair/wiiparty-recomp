@@ -53,7 +53,7 @@
 - Lifter: `recompiler/recomp.py` generates C++ for 7014 DOL functions (473,789 instructions, 20 files in `build/wiiparty/generated/dol/`) and compiles with no errors or warnings under GCC
 - Build: CMake + Ninja (`build/out`), libraries `wp_runtime` and `wp_dol`
 - Tests: 4 suites in CTest (Python translator, C++ runtime, generated instruction cases against an independent model, and a lifted DOL function against a reference written from the Ghidra decompiler; the lifted one needs the disc); GitHub Actions runs the three disc-free suites on Ubuntu on every push
-- Next objective: Linux testing beyond Ubuntu under WSL, macOS, ultrawide support, online play and playing through the modes other than Board Game Island and Free Play
+- Next objective: Linux testing beyond Ubuntu under WSL, macOS, ultrawide support and playing through the modes other than Board Game Island and Free Play
 
 ## Target architecture
 
