@@ -1513,6 +1513,14 @@ Build cost: each addition of a replaced function regenerates `functions.h` and r
 - Release files: the Windows launcher, the offline pack and the sources zip were built on Windows; the AppImage was built on Debian 11 in WSL2 (needs glibc 2.29). The release notes are in `build/RELEASE_NOTES_v0.1.20-alpha.md` (not committed).
 - The EFB copy change is not measured in game yet (no integrated GPU available when it was written).
 
+## Version 0.1.31-alpha (2026-12-27)
+
+- Build 2612-040 (game and launcher).
+- RecompLauncher Easy Setup: `recomplauncher.json` ships in the Windows offline pack and inside the AppImage; the launcher gained headless `--prepare` / `--play` with `--data`/`--game`, `keeps_copy`, progress lines, `wrong-input` and the `Already built` check. Verified with RecompLauncher 0.95.0-beta.3 as a local build: manifest check, Easy Setup with the Europe disc and Play.
+- Fixed the Linux launcher: programs are looked up through `PATH` and an exec failure is written to the install log (#19).
+- Fixed the headless renderer build: removed the duplicate `load_tlut` stub.
+- README and website: 1:1 scope with no planned online mode, corrected network/download and 60 fps claims, progress table, CPU and GPU requirements, and the RecompLauncher badge.
+
 ## Version 0.1.30-alpha (2026-12-14)
 
 - Build 2612-039 (game and launcher).
