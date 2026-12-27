@@ -152,10 +152,14 @@
     },
     "minimum": {
       "os": "Windows 10 or 11, 64-bit; Linux x86_64 (experimental)",
+      "cpu": "Intel Core i5-7500 / AMD Ryzen 3 1200 (4 cores, x86_64)",
+      "gpu": "Dedicated Direct3D 11 / OpenGL 4.1 GPU: NVIDIA GeForce GTX 1650 / AMD Radeon RX 570 or better (integrated graphics not recommended)",
       "ram": "4 GB",
       "storage": "About 5 GB"
     },
     "recommended": {
+      "cpu": "Intel Core i5-10400 / AMD Ryzen 5 3600 (6 cores) or better",
+      "gpu": "NVIDIA GeForce GTX 1660 Super / AMD Radeon RX 5600 XT or better",
       "ram": "8 GB or more for the build"
     },
     "notes": "Linux builds need GCC 10 or newer, CMake 3.20 or newer, Ninja, Python 3.11 or newer, curl and the X11, Wayland, OpenGL, audio, udev and D-Bus development packages listed in the README."

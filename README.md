@@ -67,6 +67,8 @@ On Windows the launcher downloads any missing build tools from their official si
 | Requirement | |
 | :--- | :--- |
 | System | Windows 10 or 11, 64-bit |
+| Processor | 4 cores, Intel Core i5-7500 / AMD Ryzen 3 1200 or better; 6 cores (Intel Core i5-10400 / AMD Ryzen 5 3600) recommended |
+| Graphics | Dedicated Direct3D 11 (Windows) or OpenGL 4.1 (Linux) GPU, NVIDIA GeForce GTX 1650 / AMD Radeon RX 570 or better; integrated graphics not recommended. Recommended: NVIDIA GeForce GTX 1660 Super / AMD Radeon RX 5600 XT or better |
 | Free space | About 5 GB |
 | Memory | 4 GB minimum, 8 GB or more recommended for the build |
 | Build time | About 10 minutes on a 6-core processor; longer on slower machines |
