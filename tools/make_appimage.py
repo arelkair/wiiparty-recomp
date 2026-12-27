@@ -59,6 +59,7 @@ def main():
         os.symlink("usr/bin/wiipartyrecomp-launcher", app / "AppRun")
         (app / "wiipartyrecomp-launcher.desktop").write_text(DESKTOP, encoding="utf-8")
         shutil.copy2(root / "games" / "wiiparty" / "res" / "wiiparty.svg", app / "wiipartyrecomp.svg")
+        shutil.copy2(root / "recomplauncher.json", app / "recomplauncher.json")
         output.unlink(missing_ok=True)
         environment = dict(os.environ, ARCH="x86_64", APPIMAGE_EXTRACT_AND_RUN="1")
         subprocess.run([str(tool), "--no-appstream", "--runtime-file", str(runtime), str(app), str(output)], check=True, env=environment)

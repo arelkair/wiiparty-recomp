@@ -7,6 +7,7 @@
 #include <string>
 
 #include "app.h"
+#include "easy_setup.h"
 #include "titlebar.h"
 #include "imgui_impl_sdl3.h"
 #include "imgui_impl_sdlrenderer3.h"
@@ -52,6 +53,10 @@ bool save_picture(SDL_Renderer* renderer, const std::string& path) {
 
 int main(int argc, char** argv) {
     bool install_mode = false;
+    bool prepare_mode = false;
+    bool play_mode = false;
+    std::string data_path;
+    std::string game_path;
     std::string screenshot_prefix;
     int screenshot_height = 0;
     std::string added_disc;
@@ -61,6 +66,18 @@ int main(int argc, char** argv) {
     for (int i = 1; i < argc; i++) {
         if (std::strcmp(argv[i], "--install") == 0) {
             install_mode = true;
+        } else if (std::strcmp(argv[i], "--prepare") == 0) {
+            prepare_mode = true;
+        } else if (std::strcmp(argv[i], "--play") == 0) {
+            play_mode = true;
+        } else if (std::strncmp(argv[i], "--data=", 7) == 0) {
+            data_path = argv[i] + 7;
+        } else if (std::strcmp(argv[i], "--data") == 0 && i + 1 < argc) {
+            data_path = argv[++i];
+        } else if (std::strncmp(argv[i], "--game=", 7) == 0) {
+            game_path = argv[i] + 7;
+        } else if (std::strcmp(argv[i], "--game") == 0 && i + 1 < argc) {
+            game_path = argv[++i];
         } else if (std::strcmp(argv[i], "--use-version") == 0 && i + 1 < argc) {
             used_version = argv[++i];
         } else if (std::strcmp(argv[i], "--determinism-check") == 0) {
@@ -74,6 +91,9 @@ int main(int argc, char** argv) {
         } else if (std::strcmp(argv[i], "--screenshot-height") == 0 && i + 1 < argc) {
             screenshot_height = std::atoi(argv[++i]);
         }
+    }
+    if (prepare_mode || play_mode) {
+        return run_easy_setup(prepare_mode, play_mode, data_path, game_path);
     }
     SDL_SetAppMetadata("Wii Party Recomp", WP_LAUNCHER_VERSION, "io.github.arelkair.wiipartyrecomp");
     SDL_SetHint(SDL_HINT_WINDOWS_INTRESOURCE_ICON, "1");

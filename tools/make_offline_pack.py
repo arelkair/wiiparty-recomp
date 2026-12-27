@@ -192,6 +192,7 @@ def main():
     shutil.copy2(sdl_archive, sdl_folder / SDL_FILE)
     listed.append(f"- SDL 3.4.16 development package: {SDL_URL} (SHA-256 {SDL_SHA256})")
     shutil.copy2(launcher, stage / launcher.name)
+    shutil.copy2(root / "recomplauncher.json", stage / "recomplauncher.json")
     (stage / "OFFLINE-PACK.txt").write_text(notice, encoding="utf-8", newline="\r\n")
     zip_folder(stage, output, "wiipartyrecomp", zipfile.ZIP_DEFLATED)
     zip_folder(sources_stage, sources_output, "wiipartyrecomp-sources", zipfile.ZIP_STORED)

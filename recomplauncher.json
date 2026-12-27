@@ -1,0 +1,163 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Wii Party Recomp",
+  "repo": "arelkair/wiiparty-recomp",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your copy of Wii Party for Wii: disc image (.iso, .wbfs, .rvz, .ciso, .wia or .gcm)",
+      "help": "Europe (SUPP01), USA (SUPE01) or Japan (SUPJ01, experimental).",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": ["iso", "wbfs", "rvz", "ciso", "wia", "gcm"]
+        }
+      ],
+      "check": {
+        "ids": ["SUPP01", "SUPE01", "SUPJ01"]
+      }
+    }
+  ],
+  "prepare": {
+    "program": ["wiipartyrecomp-launcher.exe", "wiipartyrecomp-launcher-x86_64.AppImage"],
+    "args": ["--prepare", "--data={data}", "--game={input:game}"],
+    "label": "Building the game from your disc",
+    "done": ["{data}/bin/prepared"],
+    "keeps_copy": true
+  },
+  "start": {
+    "program": ["wiipartyrecomp-launcher.exe", "wiipartyrecomp-launcher-x86_64.AppImage"],
+    "args": ["--play", "--data={data}"],
+    "opens": "game"
+  },
+  "config": [
+    {
+      "id": "main",
+      "format": "ini",
+      "file": [
+        {
+          "path": "{data}/games/wiiparty/settings.ini"
+        }
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "resolution",
+      "label": "Resolution",
+      "group": "Video",
+      "help": "Internal resolution. Native is the console's 640x480; higher values are sharper and need a faster GPU.",
+      "choices": [
+        { "label": "Native", "set": { "video/scale": "1" } },
+        { "label": "2x", "set": { "video/scale": "2" } },
+        { "label": "3x", "set": { "video/scale": "3" } },
+        { "label": "4x", "set": { "video/scale": "4" } },
+        { "label": "5x", "set": { "video/scale": "5" } },
+        { "label": "6x", "set": { "video/scale": "6" } }
+      ],
+      "defaults": { "video/scale": "1" }
+    },
+    {
+      "id": "fullscreen",
+      "label": "Full screen",
+      "group": "Video",
+      "help": "Borderless full screen. F11 switches it while playing.",
+      "choices": [
+        { "label": "Windowed", "set": { "video/fullscreen": "0" } },
+        { "label": "Full screen", "set": { "video/fullscreen": "1" } }
+      ],
+      "defaults": { "video/fullscreen": "0" }
+    },
+    {
+      "id": "pal60",
+      "label": "60 Hz (PAL60)",
+      "group": "Video",
+      "help": "Runs the Europe disc at 60 Hz instead of 50 Hz.",
+      "choices": [
+        { "label": "Off", "set": { "system/pal60": "0" } },
+        { "label": "On", "set": { "system/pal60": "1" } }
+      ],
+      "defaults": { "system/pal60": "1" }
+    },
+    {
+      "id": "interface_language",
+      "label": "Interface language",
+      "group": "System",
+      "help": "The language of the in-game options menu.",
+      "choices": [
+        { "label": "English", "set": { "system/interface_language": "en" } },
+        { "label": "Español", "set": { "system/interface_language": "es" } },
+        { "label": "Galego", "set": { "system/interface_language": "gl" } },
+        { "label": "Türkçe", "set": { "system/interface_language": "tr" } }
+      ],
+      "defaults": { "system/interface_language": "en" }
+    },
+    {
+      "id": "discord",
+      "label": "Discord Rich Presence",
+      "group": "System",
+      "help": "Shows the game and the current mode on your Discord profile.",
+      "choices": [
+        { "label": "Off", "set": { "system/discord_presence": "0" } },
+        { "label": "On", "set": { "system/discord_presence": "1" } }
+      ],
+      "defaults": { "system/discord_presence": "1" }
+    },
+    {
+      "id": "button_prompts",
+      "label": "PC keys on instruction screens",
+      "group": "Controls",
+      "help": "Replaces the Wii Remote button icons with your keyboard or mouse bindings on the screens that explain a minigame.",
+      "choices": [
+        { "label": "Off", "set": { "input/button_prompts": "0" } },
+        { "label": "On", "set": { "input/button_prompts": "1" } }
+      ],
+      "defaults": { "input/button_prompts": "0" }
+    },
+    {
+      "id": "controls_hint",
+      "label": "Controls window on instruction screens",
+      "group": "Controls",
+      "help": "Shows a small window with the PC keys for each Wii Remote button while a minigame is explained.",
+      "choices": [
+        { "label": "Off", "set": { "input/controls_hint": "0" } },
+        { "label": "On", "set": { "input/controls_hint": "1" } }
+      ],
+      "defaults": { "input/controls_hint": "0" }
+    }
+  ],
+  "folders": {
+    "game": [
+      { "path": "{data}/games/wiiparty/extracted" }
+    ],
+    "logs": [
+      { "path": "{data}/logs" }
+    ]
+  },
+  "saves": [
+    "{data}/games/wiiparty/nand",
+    "{data}/games/wiiparty/backups",
+    "{data}/games/wiiparty/settings.ini"
+  ],
+  "handles_discord_presence": true,
+  "system": {
+    "windows": {
+      "version": "10",
+      "graphics": { "d3d11": "11" }
+    },
+    "linux": {
+      "glibc": "2.30",
+      "graphics": { "opengl": "4.1" }
+    },
+    "minimum": {
+      "os": "Windows 10 or 11, 64-bit; Linux x86_64 (experimental)",
+      "ram": "4 GB",
+      "storage": "About 5 GB"
+    },
+    "recommended": {
+      "ram": "8 GB or more for the build"
+    },
+    "notes": "Linux builds need GCC 10 or newer, CMake 3.20 or newer, Ninja, Python 3.11 or newer, curl and the X11, Wayland, OpenGL, audio, udev and D-Bus development packages listed in the README."
+  }
+}

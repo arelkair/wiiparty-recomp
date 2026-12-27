@@ -69,6 +69,7 @@ endif()
 add_executable(launcher WIN32
     src/main.cpp
     src/app.cpp
+    src/easy_setup.cpp
     src/ui.cpp
     src/keys.cpp
     src/payload.cpp

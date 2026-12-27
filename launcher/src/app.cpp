@@ -446,7 +446,7 @@ void App::release_textures() {
 }
 
 void App::start_update_check() {
-    if (pref("check_updates") == "0" || pref("offline") == "1") {
+    if (!environment_value("RECOMPLAUNCHER").empty() || pref("check_updates") == "0" || pref("offline") == "1") {
         return;
     }
     std::thread([] {
