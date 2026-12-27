@@ -77,7 +77,7 @@
           <ol class="card list steps">
             <li>
               <span class="step-number">1</span>
-              <span><strong>Your disc.</strong> Choose your copy of Wii Party. Nothing from the game is downloaded and nothing leaves your computer.</span>
+              <span><strong>Your disc.</strong> Choose your copy of Wii Party. No game data is downloaded or uploaded.</span>
             </li>
             <li>
               <span class="step-number">2</span>
@@ -165,7 +165,7 @@
         <div class="card faq">
           <details>
             <summary>Does the download include the game?</summary>
-            <p>No. The launcher builds the game on your PC from your own disc. It downloads only the build tools, checks each against its published SHA-256, and nothing from the game leaves your computer.</p>
+            <p>No. The launcher builds the game on your PC from your own disc. It downloads only the build tools it needs and checks them against their published SHA-256. No game data is downloaded or uploaded.</p>
           </details>
           <details>
             <summary>How is this different from an emulator?</summary>
@@ -180,8 +180,12 @@
             <p>No. Some PCs reach less than 60 fps on Board Game Island and in some minigames, and performance work is in progress. A <code>logs/game.log</code> attached to an issue helps.</p>
           </details>
           <details>
+            <summary>Does it have online play?</summary>
+            <p>No. Wii Party has no official online mode, and this 1:1 recompilation does not add one. The hidden <strong>Online play</strong> switch in launcher Settings exposes unfinished experimental LAN rooms, not a supported online mode.</p>
+          </details>
+          <details>
             <summary>The install stops while building. What do I do?</summary>
-            <p>Versions 0.1.28 and 0.1.29 stopped at 39 % on every clean install; that is fixed in 0.1.30, so update first. If it still stops, press Copy diagnostics in the launcher, read the text, and post it in the <a href="https://github.com/arelkair/wiiparty-recomp/issues/10">testers issue</a>.</p>
+            <p>Versions 0.1.28 and 0.1.29 stopped at 39 % on every clean install; that is fixed in 0.1.30, so update first. If it still stops, press Copy diagnostics in the launcher, read the text, and open a <a href="https://github.com/arelkair/wiiparty-recomp/issues/new?template=bug_report.yml">bug report</a> with it.</p>
           </details>
           <details>
             <summary>Something does not work. Where do I report it?</summary>
