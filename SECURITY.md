@@ -24,4 +24,4 @@ You can expect an answer within a few days. Once the problem is fixed and a rele
 - A crash or memory corruption caused by a file the game or the launcher loads from disk.
 - A weakness in how the launcher downloads and verifies its build tools.
 
-Windows Defender detections of the launcher are not vulnerabilities. They are false positives of an unsigned program; see the warning in the README and the open issue about it.
+Windows Defender detections of the launcher are not vulnerabilities. They are false positives of an unsigned program; see the warning in the README.
